@@ -29,7 +29,14 @@ Le dépôt GitHub est déjà prêt : [github.com/MisterBaNaNaN/mycarstore-app](h
 
 ## Notifications automatiques au client (e-mail + SMS)
 
-Dès qu'un rendez-vous est confirmé, annulé, remis en attente ou modifié depuis l'admin, le client reçoit automatiquement un e-mail et/ou un SMS. Tant que les clés ci-dessous ne sont pas configurées, cette fonctionnalité reste silencieuse (aucune erreur, juste rien n'est envoyé) — le reste de l'admin fonctionne normalement.
+Par défaut, le garage confirme les rendez-vous dans l’agenda sans envoyer d’e-mail ni de SMS. Les rappels automatiques de la veille sont également désactivés.
+
+Pour réactiver ces fonctions séparément, définir les variables souhaitées puis redémarrer le serveur. Chaque option utilise tous les canaux configurés, y compris les SMS payants si Twilio est actif.
+
+- `ENABLE_APPOINTMENT_CONFIRMATIONS=true` active les messages lors du passage au statut confirmé.
+- `ENABLE_APPOINTMENT_REMINDERS=true` active les rappels de la veille.
+
+Les annulations, remises en attente, modifications et sondages de satisfaction gardent leur fonctionnement habituel.
 
 ### E-mail (Resend)
 

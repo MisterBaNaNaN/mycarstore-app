@@ -211,6 +211,7 @@ function notifiedSummary(res){
   if(n.email && n.email.ok) sent.push('e-mail');
   if(n.sms && n.sms.ok) sent.push('SMS');
   if(sent.length) return 'Client prévenu par ' + sent.join(' et ') + '.';
+  if(n.kind === 'confirme' && n.skipped === 'disabled') return 'RDV confirmé. Aucun message automatique envoyé au client.';
   var failed = (n.email && n.email.error) || (n.sms && n.sms.error);
   if(failed) return 'Échec de la notification au client (vérifiez la config e-mail/SMS).';
   return null;
