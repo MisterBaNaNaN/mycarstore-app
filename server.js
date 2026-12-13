@@ -1,7 +1,7 @@
 process.env.TZ = process.env.TZ || 'Europe/Paris';
 
 const path = require('node:path');
-const crypto = require('node:crypto');
+const twilio = require('twilio');
 const express = require('express');
 const db = require('./lib/db');
 const state = require('./lib/state');
@@ -67,36 +67,36 @@ app.get('/api/google-reviews', async (req, res) => {
   res.json(data || { reviews: [] });
 });
 
-/** Validates Twilio's X-Twilio-Signature header when an auth token is configured; open (unverified) otherwise. */
-function validTwilioSignature(req) {
-  const authToken = process.env.TWILIO_AUTH_TOKEN;
-  if (!authToken) return true;
-  const signature = req.headers['x-twilio-signature'];
-  if (!signature) return false;
-  const url = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
-  const params = req.body || {};
-  const data = Object.keys(params).sort().reduce((acc, key) => acc + key + params[key], url);
-  const expected = crypto.createHmac('sha1', authToken).update(Buffer.from(data, 'utf-8')).digest('base64');
-  try {
-    return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
-  } catch {
-    return false;
+const smsPath = '/api/twilio/inbound-sms';
+app.post(smsPath, (req, res) => {
+  const token = str(process.env.TWILIO_AUTH_TOKEN).trim();
+  const account = str(process.env.TWILIO_ACCOUNT_SID).trim();
+  const number = str(process.env.TWILIO_FROM_NUMBER).trim();
+  // Use the public HTTPS address even behind a proxy. Never derive it from request headers.
+  const domain = str(process.env.TWILIO_WEBHOOK_DOMAIN ?? process.env.RAILWAY_PUBLIC_DOMAIN).trim();
+  if (!token || !account || !number || !/^[a-z0-9.-]+$/i.test(domain)) {
+    return res.sendStatus(503);
   }
-}
-
-/** Twilio webhook for inbound SMS replies (used for the NPS satisfaction request). Always responds 200/TwiML — Twilio retries on failure otherwise. */
-app.post('/api/twilio/inbound-sms', (req, res) => {
-  res.type('text/xml').send('<Response></Response>');
-  if (!validTwilioSignature(req)) return;
-  const from = str(req.body.From);
+  const signature = req.get('X-Twilio-Signature');
+  if (!signature || req.originalUrl !== smsPath) return res.sendStatus(403);
+  if (!req.is('application/x-www-form-urlencoded')) return res.sendStatus(415);
+  if (!twilio.validateRequest(token, signature, 'https://' + domain + smsPath, req.body) ||
+      req.body.AccountSid !== account || req.body.To !== number) {
+    return res.sendStatus(403);
+  }
+  const messageSid = str(req.body.MessageSid);
+  const from = str(req.body.From).trim();
   const bodyText = str(req.body.Body).trim();
-  if (!from || !bodyText) return;
+  if (!/^(SM|MM)[0-9a-f]{32}$/i.test(messageSid) || !from) return res.sendStatus(400);
+  if (!bodyText) return res.type('text/xml').send('<Response></Response>');
   const match = bodyText.match(/[1-5]/);
   const score = match ? Number(match[0]) : null;
   const client = state.findMatchingClient(from, '', '');
   db.prepare(`
-    INSERT INTO nps_responses (created_at, client_id, tel, score, raw_message) VALUES (?, ?, ?, ?, ?)
-  `).run(new Date().toISOString(), client ? client.id : null, from, score, bodyText.slice(0, 500));
+    INSERT INTO nps_responses (created_at, client_id, tel, score, raw_message, message_sid)
+    VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(message_sid) DO NOTHING
+  `).run(new Date().toISOString(), client ? client.id : null, from, score, bodyText.slice(0, 500), messageSid);
+  return res.type('text/xml').send('<Response></Response>');
 });
 
 app.post('/api/testimonials', (req, res) => {
@@ -553,7 +553,10 @@ app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
-app.listen(PORT, () => {
-  console.log(`MyCarStore en écoute sur http://localhost:${PORT}`);
-  reminders.startReminderLoop(30 * 60 * 1000);
-});
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`MyCarStore en écoute sur http://localhost:${PORT}`);
+    reminders.startReminderLoop(30 * 60 * 1000);
+  });
+}
+module.exports = app;

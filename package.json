@@ -8,12 +8,14 @@
     "node": ">=22.5.0"
   },
   "scripts": {
+    "test": "node --test",
     "start": "node server.js",
     "seed": "node lib/seed.js",
     "reset-password": "node lib/reset-password.js",
     "diag": "node lib/diag.js"
   },
   "dependencies": {
-    "express": "^4.19.2"
+    "express": "^4.19.2",
+    "twilio": "^6.4.0"
   }
 }

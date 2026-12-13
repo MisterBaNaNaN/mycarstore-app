@@ -1429,7 +1429,8 @@ function renderClientDetail(id){
               c.npsResponses.map(function(n){
                 return '<tr><td class="muted">' + escapeHtml(fmtFrDateTime(n.createdAt)) + '</td>' +
                   '<td>' + (n.score ? '<span class="chip-status ' + (n.score <= 2 ? 'tone-overdue' : n.score >= 4 ? 'tone-paid' : 'tone-sent') + '"><span class="dot"></span>' + n.score + ' / 5</span>' : '<span class="muted">Non reconnue</span>') + '</td>' +
-                  '<td class="muted">' + escapeHtml(n.rawMessage) + '</td></tr>';
+                  '<td class="muted">' + escapeHtml(n.rawMessage) +
+                    (n.signatureVerified ? '' : '<br><small>Ancienne réponse · origine non vérifiable</small>') + '</td></tr>';
               }).join('') +
             '</tbody></table></div>' +
           '</div>'
@@ -1517,6 +1518,10 @@ function renderReports(){
 
   return '' +
     '<div class="admin-section-title">Rapports</div>' +
+    (r.legacySms && r.legacySms.total
+      ? '<div class="admin-panel"><strong>Sondage SMS · anciennes réponses</strong><p>Le contrôle de signature ne peut pas être confirmé pour ' +
+        r.legacySms.total + ' réponse(s), dont ' + (r.legacySms.total - r.legacySms.linked) + ' sans fiche client. Ce décompte couvre tout l’historique.</p></div>'
+      : '') +
     '<div class="admin-section-sub">Activité de l\'atelier sur les 6 derniers mois.</div>' +
     '<div class="admin-grid">' +
       '<div class="stat-card"><div class="label">Taux de confirmation</div><div class="value ok">' + r.confirmationRate + ' %</div></div>' +

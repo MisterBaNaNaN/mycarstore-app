@@ -61,6 +61,10 @@ Dès qu'une facture passe en "payée", un SMS demande au client de noter son exp
 2. Dans la section **Messaging** → **A message comes in**, choisis "Webhook" et renseigne : `https://<ton-domaine-railway>/api/twilio/inbound-sms` (méthode HTTP POST).
 3. Enregistre. Les réponses des clients apparaîtront automatiquement dans l'onglet "Journal des communications" de leur fiche client.
 
+Utilise un numéro capable de recevoir les réponses et l’URL HTTPS exacte, sans paramètres ni barre oblique finale. La vérification utilise `RAILWAY_PUBLIC_DOMAIN` par défaut. Pour un autre domaine, définis `TWILIO_WEBHOOK_DOMAIN` avec le nom d’hôte seul. La réception reste désactivée (HTTP 503) si le domaine ou l’une des trois variables Twilio manque. Le serveur vérifie la [signature Twilio](https://www.twilio.com/docs/usage/webhooks/webhooks-security), le compte et le numéro destinataire avant tout enregistrement. Chaque identifiant de message est enregistré une seule fois.
+
+Les anciennes réponses restent conservées. Leur origine ne peut pas être vérifiée rétrospectivement. Leur nombre apparaît dans Rapports lorsqu’il est non nul. Pour tester la réception localement sans envoyer de SMS, lance `npm test`.
+
 ## Avis Google intégrés au site
 
 En plus des avis laissés directement sur le site (modérés depuis l'onglet "Avis" de l'admin), le site peut afficher automatiquement la note et quelques avis récents de la fiche Google Business de l'atelier. Tant que ce n'est pas configuré, ce bloc reste simplement invisible sur le site — rien ne casse.
