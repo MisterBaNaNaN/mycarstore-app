@@ -1,4 +1,4 @@
-process.env.TZ = process.env.TZ || 'Europe/Paris';
+process.env.TZ = 'Europe/Paris';
 
 const path = require('node:path');
 const twilio = require('twilio');
@@ -9,9 +9,12 @@ const auth = require('./lib/auth');
 const notify = require('./lib/notify');
 const reminders = require('./lib/reminders');
 const google = require('./lib/google');
+const schedule = require('./lib/schedule');
+const booklet = require('./lib/booklet');
 
 const app = express();
 app.set('trust proxy', true);
+app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(express.static(path.join(__dirname, 'public')));
@@ -55,7 +58,7 @@ app.get('/api/public-status', (req, res) => {
 app.get('/api/taken-slots', (req, res) => {
   const date = str(req.query.date).trim();
   if (!date) { res.status(400).json({ error: 'missing_date' }); return; }
-  res.json({ date, taken: state.getTakenSlots(date) });
+  res.json(schedule.availability(date));
 });
 
 app.get('/api/testimonials', (req, res) => {
@@ -113,33 +116,8 @@ app.post('/api/testimonials', (req, res) => {
   res.status(201).json({ id: result.lastInsertRowid });
 });
 
-app.post('/api/appointments', (req, res) => {
-  const b = req.body || {};
-  if (!str(b.nom).trim() || !str(b.tel).trim() || !str(b.email).trim() || !str(b.date).trim() || !str(b.creneau).trim()) {
-    res.status(400).json({ error: 'missing_fields' });
-    return;
-  }
-  const services = toJsonArray(b.services);
-  if (services.length === 0) {
-    res.status(400).json({ error: 'missing_services' });
-    return;
-  }
-  const createdAt = new Date().toISOString();
-  const match = state.findMatchingClient(b.tel, b.email, b.nom);
-  const result = db.prepare(`
-    INSERT INTO appointments
-      (created_at, nom, tel, email, marque, modele, annee, km, immat, services, message, pret, date, creneau, flexible, contactpref, status, client_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'en_attente', ?)
-  `).run(
-    createdAt, str(b.nom).trim(), str(b.tel).trim(), str(b.email).trim(),
-    str(b.marque).trim(), str(b.modele).trim(), str(b.annee).trim(), str(b.km).trim(), str(b.immat).trim(),
-    JSON.stringify(services), str(b.message).trim(), b.pret ? 1 : 0,
-    str(b.date).trim(), str(b.creneau).trim(), b.flexible ? 1 : 0, str(b.contactpref).trim(),
-    match ? match.id : null
-  );
-  state.bumpVersion();
-  res.status(201).json({ id: result.lastInsertRowid, matchedClientId: match ? match.id : null });
-});
+app.post('/api/appointments', (req, res) => schedule.submit(req, res));
+app.post('/api/booklet', booklet.readShared);
 
 /* ---------------------------------------------------------------------- */
 /* Auth endpoints                                                         */
@@ -180,7 +158,7 @@ const adminRouter = express.Router();
 adminRouter.use(auth.requireAuth);
 
 adminRouter.get('/state', (req, res) => {
-  res.json(state.getAdminState());
+  res.json({ ...state.getAdminState(), waitlist: schedule.waitlist() });
 });
 
 adminRouter.get('/reports', (req, res) => {
@@ -197,30 +175,13 @@ adminRouter.post('/status', (req, res) => {
   res.json({ ok: true });
 });
 
-adminRouter.post('/appointments', (req, res) => {
-  const b = req.body || {};
-  if (!str(b.nom).trim() || !str(b.tel).trim() || !str(b.date).trim() || !str(b.creneau).trim()) {
-    res.status(400).json({ error: 'missing_fields' });
-    return;
-  }
-  const services = toJsonArray(b.services);
-  if (services.length === 0) { res.status(400).json({ error: 'missing_services' }); return; }
-  const createdAt = new Date().toISOString();
-  const status = ['en_attente', 'confirme', 'annule'].includes(b.status) ? b.status : 'confirme';
-  const match = state.findMatchingClient(b.tel, b.email, b.nom);
-  const result = db.prepare(`
-    INSERT INTO appointments
-      (created_at, nom, tel, email, marque, modele, annee, km, immat, services, message, pret, date, creneau, flexible, contactpref, status, client_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(
-    createdAt, str(b.nom).trim(), str(b.tel).trim(), str(b.email).trim(),
-    str(b.marque).trim(), str(b.modele).trim(), str(b.annee).trim(), str(b.km).trim(), str(b.immat).trim(),
-    JSON.stringify(services), str(b.message).trim(), b.pret ? 1 : 0,
-    str(b.date).trim(), str(b.creneau).trim(), b.flexible ? 1 : 0, str(b.contactpref).trim(), status,
-    match ? match.id : null
-  );
-  res.status(201).json({ id: result.lastInsertRowid, matchedClientId: match ? match.id : null });
+adminRouter.post('/appointments', (req, res) => schedule.submit(req, res, true));
+adminRouter.post('/waitlist/:id/book', schedule.book);
+adminRouter.delete('/waitlist/:id', (req, res) => {
+  db.prepare('DELETE FROM waitlist WHERE id=?').run(Number(req.params.id));
+  res.json({ok:true});
 });
+adminRouter.use('/vehicules/:id/booklet', booklet.router);
 
 adminRouter.patch('/appointments/:id', async (req, res) => {
   const id = Number(req.params.id);
@@ -363,7 +324,7 @@ function applyVehiculeKm(vehiculeId, kmValue) {
   if (!vehiculeId) return;
   const km = str(kmValue).trim();
   if (!km) return;
-  db.prepare('UPDATE vehicules SET km = ? WHERE id = ?').run(km, vehiculeId);
+  if (/^\d+$/.test(km)) db.prepare('UPDATE vehicules SET km = ? WHERE id = ? AND (km = ? OR CAST(km AS INTEGER) < ?)').run(km, vehiculeId, '', Number(km));
 }
 
 function createDoc(table, req, res, defaultStatut) {
@@ -372,12 +333,17 @@ function createDoc(table, req, res, defaultStatut) {
   const items = toItemsArray(b.items);
   if (items.length === 0) { res.status(400).json({ error: 'missing_items' }); return; }
   const vehiculeId = b.vehiculeId ? Number(b.vehiculeId) : null;
-  const date = str(b.date).trim() || new Date().toISOString().slice(0, 10);
+  if (vehiculeId && !db.prepare('SELECT 1 FROM vehicules WHERE id=? AND client_id=?').get(vehiculeId,clientId)) {
+    return res.status(400).json({error:'invalid_vehicle'});
+  }
+  const km = vehiculeId ? String(b.vehiculeKm ?? '').trim() : '';
+  if (!/^\d{0,8}$/.test(km)) return res.status(400).json({error:'invalid_km'});
+  const date = str(b.date).trim() || schedule.iso(new Date());
   const discount = toDiscount(b);
   const result = db.prepare(`
-    INSERT INTO ${table} (client_id, vehicule_id, date, statut, items, discount_type, discount_value) VALUES (?, ?, ?, ?, ?, ?, ?)
-  `).run(clientId, vehiculeId, date, defaultStatut, JSON.stringify(items), discount.type, discount.value);
-  applyVehiculeKm(vehiculeId, b.vehiculeKm);
+    INSERT INTO ${table} (client_id, vehicule_id, date, statut, items, discount_type, discount_value, vehicule_km) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(clientId, vehiculeId, date, defaultStatut, JSON.stringify(items), discount.type, discount.value, km);
+  applyVehiculeKm(vehiculeId, km);
   res.status(201).json({ id: result.lastInsertRowid });
 }
 
@@ -395,6 +361,7 @@ async function updateDoc(table, statutOptions, req, res) {
 
   let items = existing.items;
   let vehiculeId = existing.vehicule_id;
+  let km = existing.vehicule_km;
   let date = existing.date;
   let discountType = existing.discount_type;
   let discountValue = existing.discount_value;
@@ -403,15 +370,20 @@ async function updateDoc(table, statutOptions, req, res) {
     if (newItems.length === 0) { res.status(400).json({ error: 'missing_items' }); return; }
     items = JSON.stringify(newItems);
     vehiculeId = b.vehiculeId ? Number(b.vehiculeId) : null;
+    if (vehiculeId && !db.prepare('SELECT 1 FROM vehicules WHERE id=? AND client_id=?').get(vehiculeId,existing.client_id)) {
+      return res.status(400).json({error:'invalid_vehicle'});
+    }
+    if (b.vehiculeKm !== undefined || vehiculeId !== existing.vehicule_id) km = vehiculeId ? String(b.vehiculeKm ?? '').trim() : '';
+    if (!/^\d{0,8}$/.test(km ?? '')) return res.status(400).json({error:'invalid_km'});
     date = str(b.date).trim() || existing.date;
     const discount = toDiscount(b);
     discountType = discount.type;
     discountValue = discount.value;
   }
 
-  db.prepare(`UPDATE ${table} SET statut = ?, items = ?, vehicule_id = ?, date = ?, discount_type = ?, discount_value = ? WHERE id = ?`)
-    .run(statut, items, vehiculeId, date, discountType, discountValue, id);
-  applyVehiculeKm(vehiculeId, b.vehiculeKm);
+  db.prepare(`UPDATE ${table} SET statut = ?, items = ?, vehicule_id = ?, date = ?, discount_type = ?, discount_value = ?, vehicule_km = ? WHERE id = ?`)
+    .run(statut, items, vehiculeId, date, discountType, discountValue, km, id);
+  if (km !== existing.vehicule_km || vehiculeId !== existing.vehicule_id) applyVehiculeKm(vehiculeId, km);
 
   let notified = null;
   if (table === 'invoices' && statut === 'payée' && existing.statut !== 'payée') {

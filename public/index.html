@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<script src="/install.js" defer></script>
 <title>MyCarStore — Garage multimarques à Morvillars</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -319,11 +323,15 @@
                 </select>
               </div>
               <div class="field full">
-                <p class="hint" id="dateHint">Lun–ven 9h–18h30 · sam 9h–14h · fermé le dimanche.</p>
+                <label class="queue-opt" id="waitOption" hidden>
+                  <input type="checkbox" name="waitlist">
+                  <span><strong>Mon horaire est déjà pris</strong><small>Rejoindre la liste d’attente sans réserver. L’atelier vous contactera si une place se libère.</small></span>
+                </label>
+                <p class="hint" id="dateHint" aria-live="polite">Lun–ven 9h–18h30 · sam 9h–14h · fermé le dimanche.</p>
               </div>
               <div class="field full">
                 <div class="chip-group">
-                  <label class="chip"><input type="checkbox" name="flexible" value="oui"><span>Je suis flexible sur la date</span></label>
+                  <label class="chip"><input type="checkbox" name="flexible" value="oui"><span id="flexLabel">Je suis flexible sur la date</span></label>
                 </div>
               </div>
             </div>
@@ -462,6 +470,7 @@
         03 65 67 69 62 — contact@mycarstore.fr
       </div>
     </div>
+    <button type="button" class="btn btn-line btn-sm" data-install>Installer MyCarStore</button>
     <div class="meta">
       © <span id="year"></span> SAS MYCARSTORE SERVICES
     </div>

@@ -123,19 +123,20 @@ function computeAvailability(){
       var slots = closedByStatus ? null : slotsForDay(dow);
       if(!slots) return 0;
       return fetch('/api/taken-slots?date=' + encodeURIComponent(iso))
-        .then(function(r){ return r.ok ? r.json() : {taken:[]}; })
-        .then(function(data){ return Math.max(0, slots.length - (data.taken || []).length); })
-        .catch(function(){ return slots.length; });
+        .then(function(r){ if(!r.ok) throw new Error(); return r.json(); })
+        .then(function(data){ return (data.available || []).length; })
+        .catch(function(){ return null; });
     });
 
     Promise.all(promises).then(function(counts){
+      if(counts.includes(null)){ pill.hidden = true; return; }
       var total = counts.reduce(function(a, b){ return a + b; }, 0);
       if(total > 0){
         pill.classList.remove('full');
         textEl.textContent = total + ' créneau' + (total > 1 ? 'x' : '') + ' disponible' + (total > 1 ? 's' : '') + ' cette semaine';
       } else {
         pill.classList.add('full');
-        textEl.textContent = 'Complet cette semaine — contactez-nous directement';
+        textEl.textContent = 'Complet cette semaine · liste d’attente ouverte sur les créneaux réservés';
       }
       pill.hidden = false;
     });
@@ -265,7 +266,35 @@ if(rdvForm){
     });
   }
 
+  var waitOption = document.getElementById('waitOption');
+  var waitCheck = rdvForm.elements.waitlist;
+  var submitButton = rdvForm.querySelector('.form-submit');
+  var normalLabel = submitButton.textContent;
+  var daySlots = null;
+  function showDay(){
+    var queued = waitCheck.checked;
+    document.getElementById('flexLabel').textContent = queued ? 'Même horaire possible les 6 jours suivants' : 'Je suis flexible sur la date';
+    submitButton.textContent = queued ? 'Rejoindre la liste d’attente' : normalLabel;
+    if(!daySlots) return;
+    var list = queued ? daySlots.taken : daySlots.available;
+    fillSlotOptions(list);
+    if(queued && list.length === 1) creneauSelect.value = list[0];
+    dateHint.textContent = daySlots.closed ? 'Atelier fermé à cette date.' : queued
+      ? 'Choisissez l’horaire souhaité dans la liste des créneaux déjà pris.'
+      : list.length ? 'Seuls les créneaux libres sont proposés.' : daySlots.taken.length
+        ? 'Journée complète. Cochez la case pour rejoindre la liste d’attente.' : 'Aucun créneau restant. Choisissez un autre jour.';
+    dateHint.classList.toggle('warn', !list.length);
+  }
+  waitCheck.addEventListener('change', function(){
+    rdvForm.flexible.checked = false;
+    showDay();
+  });
   function refreshSlots(){
+    daySlots = null;
+    waitOption.hidden = true;
+    if(waitCheck.checked) rdvForm.flexible.checked = false;
+    waitCheck.checked = false;
+    showDay();
     var val = dateInput.value;
     creneauSelect.innerHTML = '';
 
@@ -305,24 +334,17 @@ if(rdvForm){
     creneauSelect.appendChild(ph);
 
     fetch('/api/taken-slots?date=' + encodeURIComponent(val))
-      .then(function(r){ return r.ok ? r.json() : {taken:[]}; })
+      .then(function(r){ if (!r.ok) throw new Error(); return r.json(); })
       .then(function(data){
-        if(dateInput.value !== val) return; // date changed again while we were fetching
-        var taken = data.taken || [];
-        var available = slots.filter(function(s){ return taken.indexOf(s) === -1; });
-        fillSlotOptions(available);
-        var base = day === 6 ? 'Samedi : atelier ouvert 9h – 14h.' : 'Jour ouvré : atelier ouvert 9h – 18h30.';
-        if(available.length === 0){
-          dateHint.textContent = base + ' Tous les créneaux de ce jour sont déjà pris — choisissez une autre date.';
-          dateHint.classList.add('warn');
-        } else {
-          dateHint.textContent = base;
-          dateHint.classList.remove('warn');
-        }
-      })
-      .catch(function(){
         if(dateInput.value !== val) return;
-        fillSlotOptions(slots);
+        daySlots = data;
+        waitOption.hidden = !data.taken.length;
+        showDay();
+      }).catch(function(){
+        if(dateInput.value !== val) return;
+        fillSlotOptions([]);
+        dateHint.textContent = 'Créneaux indisponibles. Vérifiez la connexion et choisissez à nouveau la date.';
+        dateHint.classList.add('warn');
       });
   }
   dateInput.addEventListener('change', refreshSlots);
@@ -366,29 +388,32 @@ if(rdvForm){
     var contactpref = rdvForm.querySelector('input[name="contactpref"]:checked').value;
 
     var submitBtn = rdvForm.querySelector('.form-submit');
-    var originalLabel = submitBtn.textContent;
+    var waitlist = waitCheck.checked;
     submitBtn.disabled = true;
     submitBtn.textContent = 'Envoi en cours…';
 
     fetch('/api/appointments', {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({nom, tel, email, marque, modele, annee, km, immat, services, message, pret, date: dateVal, creneau, flexible, contactpref})
+      body: JSON.stringify({nom, tel, email, marque, modele, annee, km, immat, services, message, pret, date: dateVal, creneau, flexible, contactpref, waitlist})
     }).then(function(r){
+      if(r.status === 409) throw new Error('changed');
       if(!r.ok) throw new Error('request_failed');
       return r.json();
     }).then(function(){
       rdvForm.reset();
+      computeAvailability();
       refreshSlots();
-      formStatusEl.textContent = 'Merci ! Votre demande a bien été envoyée à l\'atelier — nous revenons vers vous rapidement.';
+      formStatusEl.textContent = waitlist ? 'Vous êtes sur la liste d’attente. Aucun rendez-vous réservé. L’atelier vous contactera si une place se libère.' : 'Merci ! Votre demande a bien été envoyée à l\'atelier — nous revenons vers vous rapidement.';
       formStatusEl.classList.add('show', 'ok');
       formStatusEl.scrollIntoView({behavior:'smooth', block:'center'});
-    }).catch(function(){
-      formStatusEl.textContent = "L'envoi a échoué — vérifiez votre connexion et réessayez, ou appelez directement l'atelier.";
+    }).catch(function(error){
+      if(error.message === 'changed') refreshSlots();
+      formStatusEl.textContent = error.message === 'changed' ? 'Les disponibilités ont changé. Vérifiez votre créneau avant de renvoyer la demande.' : "L'envoi a échoué — vérifiez votre connexion et réessayez, ou appelez directement l'atelier.";
       formStatusEl.classList.add('show');
     }).finally(function(){
       submitBtn.disabled = false;
-      submitBtn.textContent = originalLabel;
+      submitBtn.textContent = waitCheck.checked ? 'Rejoindre la liste d’attente' : normalLabel;
     });
   });
 }

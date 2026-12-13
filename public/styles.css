@@ -842,7 +842,7 @@ header.scrolled + .closure-banner .wrap{padding-top:1px;}
 .field + .field{margin-top:0;}
 .field-grid + .hint{margin-top:12px;}
 
-input[type="text"], input[type="tel"], input[type="email"], input[type="number"],
+input[type="search"], input[type="text"], input[type="tel"], input[type="email"], input[type="number"],
 input[type="date"], input[type="password"], select, textarea{
   background:var(--surface); border:1px solid var(--line); color:var(--paper);
   font-family:var(--font-body); font-size:0.95rem;
@@ -932,3 +932,116 @@ footer .meta{
 
 ::selection{background:var(--lime); color:var(--ink);}
 :focus-visible{outline:2px solid var(--lime); outline-offset:2px;}
+
+/* Navigation atelier */
+.admin-topbar .bar{gap:12px}
+.admin-tools{order:1;position:relative}
+.admin-tools summary{border:1px solid #474950;border-radius:6px;cursor:pointer;font:600 .85rem var(--font-body);padding:10px 14px}
+.admin-tools[open] summary{color:var(--lime)}
+.admin-tools .row-actions{position:absolute;z-index:5;right:0;top:calc(100% + 6px);display:grid;min-width:215px;
+  background:var(--surface);padding:12px;border:1px solid #474950;border-radius:6px;box-shadow:0 12px 30px #0009}
+.admin-tools .row-actions .btn{padding:10px 12px}
+.admin-topbar .admin-tabs{width:100%;order:2}
+.admin-topbar .logo{flex-shrink:0}
+.admin-topbar .find-toggle{
+  flex:1; display:flex; align-items:center; gap:7px; padding:10px 12px; min-width:210px;
+  background:var(--surface); color:var(--paper); font:600 .85rem var(--font-body);
+  border:1px solid var(--line); cursor:pointer; border-radius:6px;
+}
+.find-toggle:before{content:"";width:16px;height:16px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23dcfa00' stroke-width='2' viewBox='0 0 24 24'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15 15L22 22'/%3E%3C/svg%3E") no-repeat}
+.find-toggle span,.find-toggle kbd{color:var(--steel);font-weight:400;font-size:.74rem}
+.find-toggle kbd{margin-left:auto;border:1px solid #444;border-radius:4px;padding:2px 6px;white-space:nowrap}
+.admin-topbar .find-toggle:hover{border-color:var(--lime)}
+.modal:has(#searchEverywhere){max-width:640px;display:flex;flex-direction:column;min-width:0}
+.modal .admin-panel-head h3{margin:0}
+#searchResults{overflow:auto;margin-top:12px}
+.find-hit{display:grid;grid-template-columns:110px 1fr;width:100%;align-items:center;text-align:left;gap:4px 14px;padding:14px 10px;
+  font:inherit;font-size:.92rem;background:transparent;color:inherit;border:0;border-bottom:1px solid var(--line);cursor:pointer;overflow-wrap:anywhere}
+.find-hit:hover,.find-hit:focus-visible{background:var(--ink);outline-offset:-2px}
+.find-hit small{grid-row:span 2;color:var(--lime);font:.68rem var(--font-mono);text-transform:uppercase}
+.find-hit span{font-size:.8rem;color:var(--steel)}
+.result-focus{background:#242b12!important;outline:1px solid var(--lime);outline-offset:-1px}
+.modal-actions{flex-wrap:wrap}
+.modal .field,.field-grid>*{min-width:0}
+.admin-shell .admin-grid-2>*{min-width:0}
+.queue-opt:not([hidden]){
+  display:flex;align-items:flex-start;gap:12px;background:rgba(220,250,0,.045);padding:14px;
+  border:1px solid #42482b;border-radius:6px;letter-spacing:normal;text-transform:none;
+  font:500 .9rem/1.5 var(--font-body);color:var(--paper);margin-bottom:10px;cursor:pointer
+}
+.queue-opt input{width:18px;height:18px;flex-shrink:0;accent-color:var(--lime);margin:2px 0}
+.queue-opt strong,.queue-opt small{display:block}
+.queue-opt small{color:#c3c4c6;margin-top:4px}
+.queue-opt:has(input:checked){border-color:var(--lime)}
+.wait-banner{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;width:100%;background:#212510;color:var(--lime);
+ border:1px solid #525b19;margin:12px 0 20px;cursor:pointer;padding:14px 18px;font:500 .88rem var(--font-body);border-radius:6px;text-align:left}
+.wait-card{display:grid;grid-template-columns:1fr minmax(200px,32%);gap:22px;border:1px solid var(--line);border-radius:6px;
+ padding:24px;margin-bottom:16px;background:var(--surface);overflow-wrap:anywhere}
+.wait-card.ready{border-left:3px solid var(--lime)}
+.wait-card small,.service-entry small,.book-metrics small{font:.69rem var(--font-mono);color:var(--steel);letter-spacing:.04em;text-transform:uppercase}
+.wait-card.ready small,.book-meta{color:var(--lime)}
+.wait-card h3{margin:6px 0 12px;font-size:1.28rem}
+.wait-card p{margin:6px 0;font-size:.87rem}
+.wait-card .row-actions{margin-top:16px}
+.wait-note{white-space:pre-wrap;color:#ceced1}
+.wait-choice{padding:18px;background:var(--ink);border-radius:4px;align-self:start;font-size:.91rem;min-width:0}
+.wait-choice .btn,.wait-choice select{display:block;width:100%;margin-top:10px}
+.book-link{background:none;border:none;color:var(--lime);font:600 .8rem var(--font-body);padding:6px 0;cursor:pointer;white-space:nowrap}
+.book-link:hover{text-decoration:underline}
+.book-modal{max-width:690px}
+.book-close{float:right;margin:0 0 10px 10px}
+#sharedBook,.install-dialog{background:var(--surface);color:var(--paper);border:1px solid var(--line);border-radius:10px;padding:clamp(18px,5vw,36px)}
+#sharedBook{max-width:740px;margin:5vh auto}
+.book-body{overflow-wrap:anywhere}
+.book-meta{font:.76rem/1.6 var(--font-mono);letter-spacing:.08em}
+.book-body h2{margin:14px 0 4px;font:600 clamp(2rem,4vw,2.65rem)/1.15 var(--font-display)}
+.book-plate{display:inline-block;margin:8px 0 16px;padding:4px 10px;color:var(--ink);background:var(--paper);border-radius:3px;font:700 .88rem var(--font-mono)}
+.book-metrics{display:grid;grid-template-columns:1fr 1fr;gap:1px;border:1px solid var(--line);background:var(--line);margin:0 0 26px}
+.book-metrics div{background:var(--ink);padding:14px}
+.book-metrics strong,.service-entry strong{display:block;margin:5px 0}
+.book-body .admin-panel-head{margin-bottom:12px}
+.service-entry{position:relative;padding:0 0 20px 20px;border-left:1px solid #4b4d51;margin-left:6px;break-inside:avoid}
+.service-entry:before{content:"";position:absolute;background:var(--lime);border-radius:50%;width:9px;height:9px;left:-5px;top:5px}
+.service-entry p{white-space:pre-wrap;font-size:.92rem;margin:6px 0}
+.service-entry .row-actions,.book-footer,#book-url .btn{margin-top:12px}
+#book-url{margin:18px 0}
+.book-footer{padding-top:16px;border-top:1px solid var(--line)}
+.book-modal [hidden],.app-installed [data-install]{display:none}
+.install-login{width:100%;margin-top:12px;justify-content:center}
+.install-dialog{max-width:min(440px,92vw);font-size:.9rem;line-height:1.5}
+.install-dialog img{border-radius:12px}
+.install-dialog::backdrop{background:#000b}
+@media(max-width:1100px){
+  .admin-topbar{position:relative}
+  .admin-topbar .admin-tabs{flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;padding-bottom:4px;scrollbar-width:thin;scrollbar-color:#45464a transparent}
+  .admin-tab{padding:9px 11px}
+}
+@media(max-width:700px){
+  .admin-topbar .find-toggle{min-width:0;flex:0 0 auto}
+  .find-toggle span,.find-toggle kbd,.admin-topbar .logo span:last-child{display:none}
+  .admin-topbar .bar{gap:9px;padding:0 12px}
+  .admin-topbar .logo{font-size:1rem}
+  .admin-tools summary,.admin-topbar .find-toggle{padding:9px 7px;font-size:.75rem}
+  .admin-topbar .admin-tabs{scrollbar-width:none}
+  .admin-shell{padding:24px 14px 80px}
+  .admin-panel,.wait-card{padding:16px;min-width:0}
+  .admin-shell .admin-grid{grid-template-columns:1fr!important}
+  .wait-card{grid-template-columns:minmax(0,1fr)}
+  .find-hit{display:block}
+  .find-hit strong,.find-hit span{display:block;margin-top:4px}
+  #sharedBook{margin:0;min-height:100vh}
+  .book-close{float:none;margin-bottom:16px}
+  .book-metrics div{padding:10px}
+  .book-metrics small{font-size:.62rem}
+  .modal-overlay{padding:10px}
+  .modal{max-height:92dvh}
+  .modal .modal-actions .btn{white-space:normal}
+  #rdvForm .form-submit{white-space:normal}
+}
+@media print{
+  body:has(.book-body) #adminApp,body:has(.book-body) #adminNotice,.book-body button,.book-body .row-actions,.book-close{display:none!important}
+  body:has(.book-body),.modal-overlay:has(.book-body),.book-modal,#sharedBook{
+    position:static;display:block;padding:0;margin:0;border:none;max-height:none;overflow:visible;
+    color:black;background:white;max-width:none;backdrop-filter:none}
+  .book-body *{color:black!important;background:white!important}
+}

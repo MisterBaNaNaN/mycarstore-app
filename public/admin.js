@@ -105,7 +105,9 @@ function notifyBrowser(title, body){
 
 function pollForUpdates(){
   api('GET', '/api/admin/state').then(function(data){
+    var before = availableWaiters(STATE);
     STATE = data;
+    if(availableWaiters(data) > before) notifyBrowser('Liste d’attente', 'Un créneau correspond à une demande. Consultez la liste avant de réserver.');
     var c = pendingCounts();
     if(notifyBaseline.initialized){
       if(c.pendingAppointments > notifyBaseline.pendingAppointments){
@@ -126,7 +128,7 @@ function pollForUpdates(){
     notifyBaseline.initialized = true;
 
     var modalOpen = !!document.getElementById('modalOverlay');
-    if(!modalOpen && adminState.tab !== 'client'){
+    if(!modalOpen && !document.querySelector('.admin-tools[open]') && adminState.tab !== 'client' && !document.activeElement?.matches('input,textarea,select')){
       renderAdmin();
     }
   }).catch(function(){});
@@ -219,6 +221,8 @@ function notifiedSummary(res){
 
 /* ---------- login flow ---------- */
 function showLoginGate(){
+  closeModal();
+  if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
   document.getElementById('loginGate').hidden = false;
   document.getElementById('adminApp').hidden = true;
 }
@@ -383,7 +387,7 @@ function openDocForm(clientId, kind, entry){
       '<div class="field" style="margin-bottom:16px;"><label>Véhicule concerné</label><select name="vehiculeId">' + vehOptions + '</select></div>' +
       '<div class="field" id="vehKmField" style="margin-bottom:16px; display:none;">' +
         '<label>Kilométrage relevé <span style="text-transform:none; letter-spacing:0;">(mettra à jour la fiche du véhicule)</span></label>' +
-        '<input type="number" name="vehiculeKm" min="0" step="1">' +
+        '<input type="number" name="vehiculeKm" min="0" max="99999999" step="1">' +
       '</div>' +
       (STATE.docTemplates.length
         ? '<div class="field" style="margin-bottom:16px;"><label>Charger un modèle</label><select id="templateSelect">' +
@@ -435,7 +439,7 @@ function openDocForm(clientId, kind, entry){
     var veh = vid && c ? c.vehicules.find(function(v){ return v.id === vid; }) : null;
     if(veh){
       vehKmField.style.display = '';
-      vehKmInput.value = veh.km || '';
+      vehKmInput.value = isEdit && entry.vehiculeId === vid ? (entry.vehiculeKm || '') : (veh.km || '');
     } else {
       vehKmField.style.display = 'none';
       vehKmInput.value = '';
@@ -715,6 +719,7 @@ function openPrintableDoc(clientId, itemId, kind){
   if(!entry) return;
 
   var veh = entry.vehiculeId ? c.vehicules.find(function(v){ return v.id === entry.vehiculeId; }) : null;
+  if(veh) veh = Object.assign({}, veh, {km:entry.vehiculeKm});
   var subtotal = docSubtotal(entry);
   var total = docTotal(entry);
   var hasDiscount = entry.discountType && docDiscountAmount(entry) > 0;
@@ -825,7 +830,10 @@ function openApptDetail(apptId){
           var msg = notifiedSummary(res);
           if(msg) notice(msg, 'ok');
           return refreshState();
-        }).then(renderActions).catch(function(){});
+        }).then(function(){
+          if(status === 'annule' && queueFor(a).length) return showReleased(a);
+          renderActions();
+        }).catch(function(){});
       };
     });
 
@@ -850,20 +858,20 @@ function openApptDetail(apptId){
     };
     document.getElementById('ma-delete').onclick = function(){
       if(!confirm('Supprimer définitivement ce rendez-vous ?')) return;
-      afterAction(api('DELETE', '/api/admin/appointments/' + apptId));
+      updateAndSuggest(api('DELETE', '/api/admin/appointments/' + apptId),a);
       closeModal();
     };
   }
   renderActions();
 }
 
-function openApptForm(existing){
+function openApptForm(existing, queued){
   var isEdit = !!existing;
   var serviceOptions = ['Entretien / révision','Diagnostic panne','Pneumatiques','Pièces & accessoires','Multimédia / LED','Contre-visite','Autre'];
   var selected = isEdit ? (existing.services || []) : [];
 
   openModal(
-    '<h3>' + (isEdit ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous') + '</h3>' +
+    '<h3>' + (queued ? 'Ajouter à la liste d’attente' : isEdit ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous') + '</h3>' +
     '<form id="apptForm">' +
       '<div class="field-grid two" style="margin-bottom:16px;">' +
         '<div class="field"><label>Nom<span class="req">*</span></label><input type="text" name="nom" required value="' + escapeHtml(existing && existing.nom || '') + '"></div>' +
@@ -895,21 +903,24 @@ function openApptForm(existing){
       '<div class="field" style="margin-bottom:16px;"><label>Détails</label><textarea name="message">' + escapeHtml(existing && existing.message || '') + '</textarea></div>' +
       '<div class="field-grid two" style="margin-bottom:8px;">' +
         '<div class="field"><label>Date<span class="req">*</span></label><input type="date" name="date" required value="' + escapeHtml(existing && existing.date || '') + '"></div>' +
-        '<div class="field"><label>Créneau<span class="req">*</span></label><input type="text" name="creneau" required placeholder="Ex. 9h – 10h" value="' + escapeHtml(existing && existing.creneau || '') + '"></div>' +
+        '<div class="field"><label>Créneau<span class="req">*</span></label>' + (queued ? '<select name="creneau" required><option value="">Choisir la date</option></select>' : '<input type="text" name="creneau" required placeholder="Ex. 9h – 10h" value="' + escapeHtml(existing && existing.creneau || '') + '">') + '</div>' +
       '</div>' +
+      (queued ? '<label class="queue-opt"><input name="flexible" type="checkbox">Même horaire possible les 6 jours suivants</label>' : '') +
       '<p class="hint" id="apptOverlapWarning" style="display:none; color:var(--warn); margin-bottom:16px;"></p>' +
       '<div class="modal-actions">' +
         '<button type="button" class="btn btn-line" data-close>Annuler</button>' +
-        '<button type="submit" class="btn btn-fill">' + (isEdit ? 'Enregistrer' : 'Créer le rendez-vous') + '</button>' +
+        '<button type="submit" class="btn btn-fill">' + (queued ? 'Ajouter à la liste' : isEdit ? 'Enregistrer' : 'Créer le rendez-vous') + '</button>' +
       '</div>' +
     '</form>'
   );
 
   var form = document.getElementById('apptForm');
+  if(queued) setupQueueForm(form);
   form.querySelector('[data-close]').onclick = closeModal;
 
   var overlapWarning = document.getElementById('apptOverlapWarning');
   function findOverlap(){
+    if(queued) return null;
     var date = form.date.value;
     var creneau = form.creneau.value.trim().toLowerCase();
     if(!date || !creneau) return null;
@@ -946,6 +957,11 @@ function openApptForm(existing){
       message: form.message.value.trim(), date: form.date.value, creneau: form.creneau.value.trim(),
       contactpref: form.contactpref.value
     };
+    if(queued){
+      payload.waitlist = true;
+      payload.flexible = form.flexible.checked;
+      return saveWaiter(form, payload);
+    }
     var req = isEdit
       ? api('PATCH', '/api/admin/appointments/' + existing.id + '/details', payload)
       : api('POST', '/api/admin/appointments', payload);
@@ -954,7 +970,8 @@ function openApptForm(existing){
         if(res && res.matchedClientId){ notice('Rendez-vous créé — client existant relié automatiquement.', 'ok'); }
       }).catch(function(){});
     }
-    afterAction(req, isEdit ? notifiedSummary : null);
+    if(isEdit) return updateAndSuggest(req, existing);
+    afterAction(req);
     closeModal();
   });
 }
@@ -1041,6 +1058,7 @@ function renderDashboard(){
 
   return '' +
     '<div class="admin-section-title">Tableau de bord</div>' +
+    queueBanner() +
     '<div class="admin-section-sub">Vue d\'ensemble de l\'activité et statut de l\'atelier.</div>' +
     '<div class="admin-grid">' +
       '<div class="stat-card"><div class="label">Nouvelles demandes</div><div class="value' + (newCount > 0 ? ' warn' : '') + '">' + newCount + '</div></div>' +
@@ -1111,6 +1129,7 @@ function renderAgenda(){
 
   return '' +
     '<div class="admin-section-title">Agenda</div>' +
+    queueBanner() +
     '<div class="admin-section-sub">Synchronisé avec les demandes de rendez-vous du site — en attente, confirmées et annulées.</div>' +
     '<div class="admin-panel">' +
       '<div class="cal-header">' +
@@ -1162,6 +1181,7 @@ function renderAtelier(){
   return '' +
     '<div class="atelier-view">' +
       '<div class="atelier-head">' +
+        '<button type="button" class="btn btn-line" data-action="search">Rechercher</button>' +
         '<button type="button" class="btn btn-line" data-action="atelier-prev">← Veille</button>' +
         '<div class="atelier-date">' + escapeHtml(dateLabel) + (dateIso === todayStr() ? ' <span class="atelier-today-tag">Aujourd\'hui</span>' : '') + '</div>' +
         '<button type="button" class="btn btn-line" data-action="atelier-next">Lendemain →</button>' +
@@ -1209,7 +1229,7 @@ function renderAppointments(){
 function renderClients(){
   var rows = STATE.clients.map(function(c){
     var unpaid = c.invoices.filter(function(i){ return i.statut === 'impayée'; }).reduce(function(s, i){ return s + docTotal(i); }, 0);
-    var search = (c.nom + ' ' + c.tel + ' ' + c.email).toLowerCase();
+    var search = searchKeys(c);
     return '<tr class="clickable" data-action="open-client" data-id="' + c.id + '" data-search="' + escapeHtml(search) + '">' +
       '<td><strong>' + escapeHtml(c.nom) + '</strong></td>' +
       '<td class="muted">' + escapeHtml(c.tel || '—') + '</td>' +
@@ -1228,7 +1248,7 @@ function renderClients(){
       '<button type="button" class="btn btn-fill" data-action="new-client">+ Nouveau client</button>' +
     '</div>' +
     '<div class="admin-panel">' +
-      '<input type="text" id="clientSearch" placeholder="Rechercher un client (nom, téléphone, e-mail)…" style="margin-bottom:18px;">' +
+      '<input type="search" id="clientSearch" aria-label="Filtrer les clients" placeholder="Nom, plaque, téléphone, e-mail ou facture…" style="margin-bottom:18px;">' +
       (STATE.clients.length
         ? '<div style="overflow-x:auto;"><table class="admin-table" id="clientsTable"><thead><tr><th>Nom</th><th>Téléphone</th><th>E-mail</th><th>Véhicules</th><th>Facturation</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : '<div class="admin-empty">Aucun client pour le moment. Convertissez une demande de rendez-vous ou créez une fiche.</div>'
@@ -1254,13 +1274,13 @@ function renderClientDetail(id){
     ? '<div style="overflow-x:auto;"><table class="admin-table"><thead><tr><th>Véhicule</th><th>Année</th><th>Carburant</th><th>Immat.</th><th>Kilométrage</th><th>Prochain CT</th><th>Dernière révision</th><th></th></tr></thead><tbody>' +
       c.vehicules.map(function(v){
         return '<tr>' +
-          '<td><strong>' + escapeHtml([v.marque, v.modele].filter(Boolean).join(' ')) + '</strong>' + (v.vin ? '<br><span class="muted">VIN ' + escapeHtml(v.vin) + '</span>' : '') + '</td>' +
+          '<td><strong>' + escapeHtml([v.marque, v.modele].filter(Boolean).join(' ')) + '</strong>' + (v.vin ? '<br><span class="muted">VIN ' + escapeHtml(v.vin) + '</span>' : '') + '<br><button class="book-link" data-action="booklet" data-id="' + v.id + '">Carnet d’entretien →</button></td>' +
           '<td class="muted">' + escapeHtml(v.annee || '—') + '</td>' +
           '<td class="muted">' + escapeHtml(v.carburant || '—') + '</td>' +
           '<td class="muted">' + escapeHtml(v.immat || '—') + '</td>' +
           '<td class="muted">' + escapeHtml(v.km ? v.km + ' km' : '—') + '</td>' +
           '<td class="muted">' + escapeHtml(v.prochainCT ? fmtFr(v.prochainCT) : '—') + '</td>' +
-          '<td class="muted">' + escapeHtml(v.derniereRevision ? fmtFr(v.derniereRevision) : '—') + '</td>' +
+          '<td class="muted">' + escapeHtml(v.lastRevision ? fmtFr(v.lastRevision) : '—') + '</td>' +
           '<td><div class="row-actions">' +
             '<button type="button" class="btn btn-line" data-action="edit-vehicle" data-id="' + c.id + '" data-did="' + v.id + '">Modifier</button>' +
             '<button type="button" class="btn btn-line" data-action="remove-vehicle" data-id="' + c.id + '" data-did="' + v.id + '">Retirer</button>' +
@@ -1347,12 +1367,12 @@ function renderClientDetail(id){
           : 'Bonjour ' + c.nom + ',\n\nVoici la facture MyCarStore :\n\n' + entry.items.map(function(it){ return '- ' + it.label + ' × ' + it.qty + ' — ' + eur(it.price) + ' l\'unité'; }).join('\n') + discountLine + '\n\nTotal : ' + eur(total) + '\nStatut : ' + entry.statut + '\n\nMyCarStore — 03 65 67 69 62';
         var smsBody = (kind === 'quote' ? 'Devis MyCarStore: ' : 'Facture MyCarStore: ') + itemsText + (hasDiscount ? ' - Remise ' + discountLabel(entry) : '') + ' - Total ' + eur(total);
         var mailHref = 'mailto:' + encodeURIComponent(c.email || '') + '?subject=' + encodeURIComponent((kind === 'quote' ? 'Devis' : 'Facture') + ' MyCarStore') + '&body=' + encodeURIComponent(mailBody);
-        var smsHref = 'sms:' + (c.tel ? c.tel.replace(/\s+/g, '') : '') + '?&body=' + encodeURIComponent(smsBody);
+        var smsHref = 'sms:' + (c.tel ? c.tel.replace(/[^\d+]/g, '') : '') + '?&body=' + encodeURIComponent(smsBody);
         var tone = kind === 'quote'
           ? (entry.statut === 'accepté' ? 'tone-accepted' : entry.statut === 'refusé' ? 'tone-declined' : 'tone-sent')
           : (entry.statut === 'payée' ? 'tone-paid' : 'tone-unpaid');
-        return '<tr>' +
-          '<td>' + escapeHtml(itemsText) + '</td>' +
+        return '<tr id="' + kind + '-' + entry.id + '">' +
+          '<td><strong>' + (kind === 'quote' ? 'DEVIS-' : 'FACT-') + entry.id + '</strong><br>' + escapeHtml(itemsText) + '</td>' +
           '<td class="muted">' + (veh ? escapeHtml([veh.marque, veh.modele].filter(Boolean).join(' ')) : '—') + '</td>' +
           '<td class="muted">' + escapeHtml(fmtFr(entry.date)) + '</td>' +
           '<td>' + eur(total) + (hasDiscount ? '<br><span class="muted" style="font-size:0.72rem;">' + escapeHtml(discountLabel(entry)) + '</span>' : '') + '</td>' +
@@ -1715,6 +1735,7 @@ function renderAdmin(){
 
   var content;
   if(adminState.tab === 'agenda') content = renderAgenda();
+  else if(adminState.tab === 'waitlist') content = renderWaitlist();
   else if(adminState.tab === 'appointments') content = renderAppointments();
   else if(adminState.tab === 'clients') content = renderClients();
   else if(adminState.tab === 'client') content = renderClientDetail(adminState.clientId);
@@ -1726,30 +1747,37 @@ function renderAdmin(){
   el.innerHTML =
     '<div class="admin-topbar"><div class="wrap bar">' +
       '<span class="logo"><span class="m">MY</span>CARSTORE<span style="color:var(--steel); font-family:var(--font-mono); font-size:0.65rem; margin-left:10px; letter-spacing:0.1em;">ADMIN</span></span>' +
+      '<button class="find-toggle" data-action="search">Rechercher <span>nom, plaque, téléphone, facture…</span><kbd>Ctrl K</kbd></button>' +
       '<div class="admin-tabs">' +
         tabBtn('dashboard', 'Tableau de bord') +
         tabBtn('agenda', 'Agenda') +
+        tabBtn('waitlist', 'Liste d’attente' + (STATE.waitlist?.length ? ' · ' + STATE.waitlist.length : '')) +
         tabBtn('appointments', 'Rendez-vous' + (newCount ? ' · ' + newCount : '')) +
         tabBtn('clients', 'Clients') +
         tabBtn('reports', 'Rapports') +
         tabBtn('testimonials', 'Avis' + (attentionTestimonials ? ' · ' + attentionTestimonials : '')) +
         tabBtn('accounts', 'Comptes') +
       '</div>' +
-      '<div class="row-actions">' +
+      '<details class="admin-tools"><summary>Menu</summary><div class="row-actions">' +
         notificationButtonHtml() +
+        '<button type="button" class="btn btn-line btn-sm" data-install>Installer l’appli</button>' +
         '<a class="btn btn-line btn-sm" href="/">Voir le site public</a>' +
         '<button type="button" class="btn btn-line btn-sm" data-action="change-password">Mot de passe</button>' +
         '<button type="button" class="btn btn-line btn-sm" data-action="logout">Déconnexion</button>' +
-      '</div>' +
+      '</div></details>' +
     '</div></div>' +
     '<div class="admin-shell">' + content + '</div>';
 
+  var activeTab = el.querySelector('.admin-tab.active');
+  if(activeTab && activeTab.parentElement.scrollWidth > activeTab.parentElement.clientWidth){
+    activeTab.parentElement.scrollLeft = activeTab.offsetLeft - activeTab.parentElement.offsetLeft - 16;
+  }
   if(adminState.tab === 'clients'){
     var search = document.getElementById('clientSearch');
     var table = document.getElementById('clientsTable');
     if(search && table){
       search.addEventListener('input', function(){
-        var q = search.value.trim().toLowerCase();
+        var q = normalizeSearch(search.value);
         table.querySelectorAll('tbody tr').forEach(function(tr){
           var hay = tr.getAttribute('data-search') || '';
           tr.style.display = hay.indexOf(q) === -1 ? 'none' : '';
@@ -1767,6 +1795,7 @@ document.getElementById('adminApp').addEventListener('click', function(e){
   var id = target.getAttribute('data-id');
   var did = target.getAttribute('data-did');
 
+  if(workshopAction(action, target)) return;
   if(action === 'tab'){
     adminState.tab = target.getAttribute('data-tab');
     adminState.clientId = null;
@@ -1792,7 +1821,7 @@ document.getElementById('adminApp').addEventListener('click', function(e){
   } else if(action === 'confirm-appt'){
     afterAction(api('PATCH', '/api/admin/appointments/' + id, {status:'confirme'}), notifiedSummary);
   } else if(action === 'cancel-appt'){
-    afterAction(api('PATCH', '/api/admin/appointments/' + id, {status:'annule'}), notifiedSummary);
+    updateAndSuggest(api('PATCH', '/api/admin/appointments/' + id, {status:'annule'}), findAppt(id));
   } else if(action === 'pending-appt'){
     afterAction(api('PATCH', '/api/admin/appointments/' + id, {status:'en_attente'}), notifiedSummary);
   } else if(action === 'convert-to-client'){
@@ -1852,7 +1881,7 @@ document.getElementById('adminApp').addEventListener('click', function(e){
     var veh = c && c.vehicules.find(function(v){ return v.id === parseInt(did, 10); });
     if(veh) openVehicleForm(id, veh);
   } else if(action === 'remove-vehicle'){
-    afterAction(api('DELETE', '/api/admin/vehicules/' + did));
+    if(confirm('Retirer ce véhicule et supprimer son carnet d’entretien et son lien de partage ?')) afterAction(api('DELETE', '/api/admin/vehicules/' + did));
   } else if(action === 'add-devis'){
     openDocForm(id, 'quote');
   } else if(action === 'add-facture'){
@@ -1888,6 +1917,11 @@ document.getElementById('adminApp').addEventListener('click', function(e){
 });
 
 document.getElementById('adminApp').addEventListener('change', function(e){
+  if(e.target.matches('.wait-choice select')){
+    adminState.waitChoices = adminState.waitChoices || {};
+    adminState.waitChoices[e.target.closest('article').id] = e.target.value;
+    return;
+  }
   var target = e.target.closest('[data-change]');
   if(!target) return;
   var action = target.getAttribute('data-change');

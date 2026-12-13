@@ -14,6 +14,14 @@ npm start
 
 Le site est sur http://localhost:3000, l'admin sur http://localhost:3000/admin.
 
+## Carnets, liste d’attente et recherche
+
+- Dans **Clients → Véhicules**, ouvrir le carnet pour saisir ou corriger une intervention, puis cocher « Révision effectuée » si nécessaire. L’échéance estimée à douze mois reprend la dernière révision connue. Les factures associées alimentent aussi le carnet. Les relevés kilométriques sont conservés par document à partir de cette version. Un relevé antérieur inconnu reste vide.
+- **Partager le carnet** crée un lien de lecture valable trente jours, à copier immédiatement. Toute personne disposant de ce lien voit les mises à jour du véhicule, la plaque, les libellés de facture et les observations du carnet. Ne pas y mettre de notes confidentielles. Le garage peut remplacer ou révoquer le lien. Les coordonnées, les tarifs et les notes internes de la fiche ne figurent pas dans cette vue.
+- Dans le formulaire public, **Mon horaire est déjà pris** permet de choisir un créneau occupé. La demande ne réserve aucune place. Le garage peut aussi inscrire un client dans **Liste d’attente**. Une date flexible autorise le même horaire les six jours suivants. Le classement privilégie les créneaux exacts puis les alternatives, par ordre d’inscription. Contacter le client avant de cliquer sur **Réserver après accord**. Le serveur vérifie de nouveau le créneau et crée un rendez-vous confirmé sans message automatique.
+- Utiliser **Rechercher** ou **Ctrl K** (**⌘ K** sur Mac) pour retrouver un client, un véhicule, une facture comme `FACT-12` ou un rendez-vous.
+- Installer depuis le pied du site public ou depuis **Menu → Installer l’appli** dans l’admin. Le raccourci atelier ouvre `/admin`. L’installation utilise HTTPS ou localhost. Une connexion reste nécessaire pour consulter les données. Le cache de l’application ne conserve que la page de secours.
+
 ## Déployer en ligne (Railway)
 
 Le dépôt GitHub est déjà prêt : [github.com/MisterBaNaNaN/mycarstore-app](https://github.com/MisterBaNaNaN/mycarstore-app).

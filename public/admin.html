@@ -4,6 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Admin — MyCarStore</title>
+<link rel="manifest" href="/atelier.webmanifest">
+<meta name="theme-color" content="#0a0a0b">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<script src="/install.js" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Manrope:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -27,11 +31,14 @@
       </div>
       <button type="submit" class="btn btn-fill" style="width:100%; justify-content:center;">Se connecter</button>
     </form>
+    <button class="btn btn-line btn-sm install-login" type="button" data-install>Installer l’application atelier</button>
   </div>
 </div>
 
 <div id="adminApp" hidden></div>
 
+<script src="/booklet.js"></script>
+<script src="/workshop.js"></script>
 <script src="/admin.js"></script>
 </body>
 </html>
