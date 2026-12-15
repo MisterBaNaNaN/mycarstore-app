@@ -1,0 +1,66 @@
+/* Atelier — contrôles et décisions du garage */
+.review-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px;margin-bottom:24px}
+.review-links button,.review-panel,.presence-box,.rights-grid label,.pair-grid label{
+  background:var(--surface);color:var(--paper);border:1px solid var(--line);border-radius:8px;
+}
+.review-links button{padding:15px;display:flex;align-items:center;gap:12px;cursor:pointer;text-align:left;font:600 .85rem var(--font-body)}
+.review-links strong{font:600 1.65rem var(--font-display);color:var(--lime)}
+.review-links span{margin-left:auto;color:var(--steel)}
+.review-links button:hover,.review-panel[open]{border-color:#5f672c}
+.review-panel,.presence-box{padding:16px 20px;margin-bottom:16px;scroll-margin-top:155px}
+.review-panel summary{display:flex;align-items:center;gap:12px;cursor:pointer;font:600 1.05rem var(--font-display);text-transform:uppercase}
+.review-panel summary::-webkit-details-marker{display:none}
+.review-panel summary:after{content:'+';font:1.15rem var(--font-mono);margin-left:auto;color:var(--steel)}
+.review-panel[open] summary:after{content:'−';color:var(--lime)}
+.review-panel summary span{font:700 .82rem var(--font-mono);color:var(--lime);padding:3px 8px;background:#dafa0010;border-radius:4px}
+.review-panel .hint,.permissions .hint,#pairForm .hint{font-size:.84rem;margin:10px 0 15px;line-height:1.6}
+.review-rows{max-height:46vh;overflow:auto}
+.review-row,.suggestions button{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:14px 0;border-top:1px solid var(--line);font-size:.9rem;overflow-wrap:anywhere}
+.review-row{flex-wrap:wrap}
+.review-row>div{min-width:0}
+.review-row small,.permissions small,.pair-grid small,.presence-box small,.suggestions small,.quote-assistant>small{
+  display:block;font:400 .8rem/1.6 var(--font-body);color:var(--steel);margin-top:4px;text-transform:none;letter-spacing:normal
+}
+.review-row b,.km-warning{color:var(--warn)}
+.km-warning:not(:empty){font:500 .85rem/1.5 var(--font-body);letter-spacing:normal;text-transform:none;margin:8px 0 0;padding:12px;border-left:3px solid var(--warn);background:#ffa73b0a}
+.modal .review-panel .hint,.modal #pairForm .hint,.modal:has(#pairForm) .hint,.modal .permissions .hint{font:400 .9rem/1.55 var(--font-body);color:#bec0c5}
+.modal:has(#pairForm,#docForm,#editRights,#accForm) .modal-actions{margin-top:16px}
+.presence-box,.quote-assistant{background:var(--ink);padding:14px}
+.presence-box strong{font-size:.9rem;margin-right:8px}
+.presence-box .row-actions{margin:12px 0}
+#closeAppt{margin-top:16px}
+.modal:has(#docForm){max-width:730px}
+.modal:has(#pairForm,#accForm,#editRights){max-width:650px}
+.permissions{border:0;min-width:0;margin:0;padding:0}
+.permissions legend{margin:4px 0 10px}
+.rights-grid,.pair-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.rights-grid label,.pair-grid label{cursor:pointer;display:flex;align-items:flex-start;gap:10px;padding:12px;line-height:1.3;letter-spacing:normal;text-transform:none;font:600 .9rem var(--font-body);overflow-wrap:anywhere}
+.rights-grid label:has(input:checked),.pair-grid label:has(input:checked){border-color:var(--lime);background:#dcfa0009}
+.rights-grid input,.pair-grid input{width:16px;height:16px;accent-color:var(--lime);flex:none;margin-top:2px}
+.pair-grid{margin:12px 0}
+.pair-grid label{flex-direction:column;cursor:default}
+.pair-grid .book-meta{display:flex;align-items:center;gap:6px}
+.pair-grid label:has(input){cursor:pointer}
+#previewPair:not(:empty){padding:12px;background:var(--ink);font-size:.88rem;overflow-wrap:anywhere;line-height:1.6}
+#previewPair strong,.quote-assistant summary,.quote-assistant>small{color:var(--lime)}
+.suggestions{max-height:210px;overflow:auto;margin-top:10px}
+.suggestions button{font-family:var(--font-body);width:100%;cursor:pointer;color:var(--paper);background:none;border-left:0;border-bottom:0;border-right:0;padding:9px 5px}
+.suggestions button:hover{background:#ffffff08}
+.suggestions button b{font:400 .78rem var(--font-mono);color:var(--lime);flex:none}
+.suggestions button:disabled,.modal .btn:disabled{opacity:.55;cursor:default}
+#docForm .doc-item-row{grid-template-columns:minmax(0,1fr) 65px 110px auto 28px}
+#docForm .doc-item-row input{min-width:0}
+#docForm .di-deferred-label{grid-row:2}
+#docForm .di-remove{grid-column:5;grid-row:1}
+@media(max-width:600px){
+  .rights-grid,.pair-grid{grid-template-columns:1fr}
+  .review-panel{padding:12px}
+  .review-panel summary{font-size:.96rem}
+  .review-row .btn{white-space:normal}
+  .suggestions button b{font-size:.7rem;max-width:42%}
+  #docForm .doc-item-row{grid-template-columns:1fr 1.5fr auto 22px;grid-template-areas:none;gap:6px;margin-bottom:16px}
+  #docForm .di-label{grid-column:1/-1}
+  #docForm .di-remove{grid-column:4;grid-row:2}
+  #docForm .di-deferred-label{grid-row:3}
+  .modal-actions{flex-wrap:wrap}
+}

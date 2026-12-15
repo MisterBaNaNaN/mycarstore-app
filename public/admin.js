@@ -106,7 +106,7 @@ function notifyBrowser(title, body){
 function pollForUpdates(){
   api('GET', '/api/admin/state').then(function(data){
     var before = availableWaiters(STATE);
-    STATE = data;
+    setWorkshopState(data);
     if(availableWaiters(data) > before) notifyBrowser('Liste d’attente', 'Un créneau correspond à une demande. Consultez la liste avant de réserver.');
     var c = pendingCounts();
     if(notifyBaseline.initialized){
@@ -128,7 +128,7 @@ function pollForUpdates(){
     notifyBaseline.initialized = true;
 
     var modalOpen = !!document.getElementById('modalOverlay');
-    if(!modalOpen && !document.querySelector('.admin-tools[open]') && adminState.tab !== 'client' && !document.activeElement?.matches('input,textarea,select')){
+    if(!modalOpen && !document.querySelector('.admin-tools[open],.review-panel[open]') && adminState.tab !== 'client' && !document.activeElement?.matches('input,textarea,select')){
       renderAdmin();
     }
   }).catch(function(){});
@@ -174,7 +174,7 @@ function api(method, url, body){
 
 function refreshState(){
   return api('GET', '/api/admin/state').then(function(data){
-    STATE = data;
+    setWorkshopState(data);
     renderAdmin();
   });
 }
@@ -222,6 +222,11 @@ function notifiedSummary(res){
 /* ---------- login flow ---------- */
 function showLoginGate(){
   closeModal();
+  REPORTS=null;
+  STATE={appointments:[],clients:[],testimonials:[]};
+  adminState={tab:'dashboard',clientId:null,calMonth:null};
+  followup={pending:[],missed:[],mileage:[]};
+  document.getElementById('adminApp').replaceChildren();
   if(pollTimer){ clearInterval(pollTimer); pollTimer = null; }
   document.getElementById('loginGate').hidden = false;
   document.getElementById('adminApp').hidden = true;
@@ -352,6 +357,7 @@ function openVehicleForm(clientId, vehicle){
     '</form>'
   );
   var form = document.getElementById('vehForm');
+  if(isEdit) watchMileage(form,'vehicle',v.id,v.id);
   form.querySelector('[data-close]').onclick = closeModal;
   form.addEventListener('submit', function(e){
     e.preventDefault();
@@ -516,6 +522,8 @@ function openDocForm(clientId, kind, entry){
     addRow();
   }
   document.getElementById('addLineBtn').addEventListener('click', function(){ addRow(); });
+  if(kind==='quote') quoteAssistant(form,c,entry?.id,addRow,updateGrandTotal);
+  watchMileage(form,kind,entry?.id);
   form.querySelector('[data-close]').onclick = closeModal;
 
   var templateSelect = document.getElementById('templateSelect');
@@ -546,6 +554,7 @@ function openDocForm(clientId, kind, entry){
   });
 
   var manageTemplatesBtn = document.getElementById('manageTemplatesBtn');
+  if(manageTemplatesBtn && !can('remove')) manageTemplatesBtn.remove();
   if(manageTemplatesBtn){
     manageTemplatesBtn.addEventListener('click', openTemplatesManager);
   }
@@ -809,10 +818,14 @@ function openApptDetail(apptId){
     '</div>' +
     '<div class="field" style="margin-bottom:4px;"><label>Intervention(s)</label><div style="padding:8px 0; font-size:0.92rem;">' + escapeHtml((a.services || []).join(', ') || '—') + '</div></div>' +
     (a.message ? '<div class="field" style="margin-bottom:16px;"><label>Détails</label><div style="padding:8px 0; font-size:0.9rem; color:var(--steel);">' + escapeHtml(a.message) + '</div></div>' : '<div style="margin-bottom:12px;"></div>') +
-    '<div class="modal-actions" style="justify-content:flex-start; flex-wrap:wrap;" id="apptModalActions"></div>'
+    '<div id="attendanceEdit"></div>' +
+    '<div class="modal-actions" style="justify-content:flex-start; flex-wrap:wrap;" id="apptModalActions"></div>' +
+    '<button type="button" class="btn btn-line btn-sm" id="closeAppt">Fermer</button>'
   );
+  document.getElementById('closeAppt').onclick=closeModal;
 
   function renderActions(){
+    attachAttendance(a);
     var wrap = document.getElementById('apptModalActions');
     if(!wrap) return;
     wrap.innerHTML = apptStatusActions(a) + (a.clientId
@@ -832,7 +845,8 @@ function openApptDetail(apptId){
           return refreshState();
         }).then(function(){
           if(status === 'annule' && queueFor(a).length) return showReleased(a);
-          renderActions();
+          a=findAppt(apptId);
+          if(a) renderActions(); else closeModal();
         }).catch(function(){});
       };
     });
@@ -861,6 +875,8 @@ function openApptDetail(apptId){
       updateAndSuggest(api('DELETE', '/api/admin/appointments/' + apptId),a);
       closeModal();
     };
+    if(!can('clients')) (clientBtn || convertBtn)?.remove();
+    if(!can('remove')) document.getElementById('ma-delete').remove();
   }
   renderActions();
 }
@@ -1060,20 +1076,23 @@ function renderDashboard(){
     '<div class="admin-section-title">Tableau de bord</div>' +
     queueBanner() +
     '<div class="admin-section-sub">Vue d\'ensemble de l\'activité et statut de l\'atelier.</div>' +
+    reviewSummary() +
+    (!can('agenda') && !can('clients') && !can('settings') && !can('reviews') ? '<div class="admin-empty">Aucune rubrique attribuée. Contactez le responsable du garage.</div>' : '') +
+    (can('reviews') && !can('agenda') && !can('clients') ? '<button data-action="tab" data-tab="testimonials" class="btn btn-fill">Gérer les avis</button>' : '') +
     '<div class="admin-grid">' +
-      '<div class="stat-card"><div class="label">Nouvelles demandes</div><div class="value' + (newCount > 0 ? ' warn' : '') + '">' + newCount + '</div></div>' +
-      '<div class="stat-card"><div class="label">Clients enregistrés</div><div class="value">' + STATE.clients.length + '</div></div>' +
-      '<div class="stat-card"><div class="label">Total impayé</div><div class="value' + (totalUnpaid > 0 ? ' warn' : ' ok') + '">' + eur(totalUnpaid) + '</div></div>' +
+      '<div class="stat-card" data-panel="agenda"><div class="label">Nouvelles demandes</div><div class="value' + (newCount > 0 ? ' warn' : '') + '">' + newCount + '</div></div>' +
+      '<div class="stat-card" data-panel="clients"><div class="label">Clients enregistrés</div><div class="value">' + STATE.clients.length + '</div></div>' +
+      '<div class="stat-card" data-panel="billing"><div class="label">Total impayé</div><div class="value' + (totalUnpaid > 0 ? ' warn' : ' ok') + '">' + eur(totalUnpaid) + '</div></div>' +
     '</div>' +
-    '<div class="admin-panel">' +
+    '<div class="admin-panel" data-panel="settings">' +
       '<div class="admin-panel-head"><h3>Statut de l\'atelier</h3></div>' +
       '<div class="status-options">' + statusCards + '</div>' +
     '</div>' +
-    '<div class="admin-panel">' +
+    '<div class="admin-panel" data-panel="clients">' +
       '<div class="admin-panel-head"><h3>Alertes CT / Révision' + (alerts.length ? ' · ' + alerts.length : '') + '</h3></div>' +
       alertRows(alerts) +
     '</div>' +
-    '<div class="admin-panel">' +
+    '<div class="admin-panel" data-panel="agenda">' +
       '<div class="admin-panel-head"><h3>Alerte de surcharge' + (overloadDays.length ? ' · ' + overloadDays.length : '') + '</h3><button type="button" class="btn btn-line" data-action="configure-overload">Configurer</button></div>' +
       (overloadDays.length
         ? '<p class="hint" style="margin-bottom:14px;">Seuil actuel : ' + overloadThreshold + ' RDV/jour.</p>' +
@@ -1082,7 +1101,7 @@ function renderDashboard(){
           '</tbody></table></div>'
         : '<div class="admin-empty">Aucune journée surchargée dans les 14 prochains jours (seuil : ' + overloadThreshold + ' RDV/jour).</div>') +
     '</div>' +
-    '<div class="admin-panel">' +
+    '<div class="admin-panel" data-panel="settings">' +
       '<div class="admin-panel-head"><h3>Programme de fidélité</h3><button type="button" class="btn btn-line" data-action="configure-fidelity">Configurer</button></div>' +
       '<p class="hint" style="margin:0;">Récompense tous les <strong style="color:var(--paper);">' + (STATE.fidelity ? STATE.fidelity.threshold : 5) + '</strong> entretiens payés — « ' + escapeHtml(STATE.fidelity ? STATE.fidelity.reward : 'une remise fidélité') + ' ».</p>' +
     '</div>';
@@ -1120,7 +1139,7 @@ function renderAgenda(){
         dayAppts.map(function(a){
           var toneClass = a.status === 'confirme' ? 'cal-confirme' : a.status === 'annule' ? 'cal-annule' : 'cal-attente';
           return '<button type="button" class="cal-appt ' + toneClass + '" data-action="open-appt" data-id="' + a.id + '">' +
-            '<span class="cal-appt-time">' + escapeHtml(a.creneau || '') + '</span> ' + escapeHtml(a.nom) +
+            '<span class="cal-appt-time">' + escapeHtml(a.creneau || '') + '</span> ' + escapeHtml(a.nom) + (a.attendance==='absent'?' · Absent':a.attendance?' · Présent':'') +
           '</button>';
         }).join('') +
       '</div>' +
@@ -1173,7 +1192,7 @@ function renderAtelier(){
             '<div class="atelier-veh">' + escapeHtml(vehicule) + '</div>' +
             '<div class="atelier-services">' + escapeHtml((a.services || []).join(', ')) + '</div>' +
           '</div>' +
-          apptStatusChip(a.status) +
+          '<button class="btn btn-line btn-sm" data-action="open-appt" data-id="'+a.id+'">'+attendanceLabel(a)+'</button>' +
         '</div>';
       }).join('')
     : '<div class="atelier-empty">Aucun rendez-vous ce jour-là.</div>';
@@ -1197,12 +1216,13 @@ function renderAppointments(){
   var rows = list.map(function(a){
     var vehicule = [a.marque, a.modele].filter(Boolean).join(' ') || '—';
     return '<tr>' +
-      '<td><strong>' + escapeHtml(a.nom) + '</strong><br><span class="muted">' + escapeHtml(a.tel) + '</span></td>' +
+      '<td><strong>' + escapeHtml(a.nom) + '</strong><br><span class="muted">' + escapeHtml(a.tel) + '</span>' + missedHint(a.clientId) + '</td>' +
       '<td>' + escapeHtml(vehicule) + '</td>' +
       '<td>' + escapeHtml(fmtFr(a.date)) + '<br><span class="muted">' + escapeHtml(a.creneau || '') + '</span></td>' +
       '<td>' + escapeHtml((a.services || []).join(', ')) + '</td>' +
-      '<td>' + apptStatusChip(a.status) + '</td>' +
+      '<td>' + attendanceLabel(a) + '</td>' +
       '<td><div class="row-actions">' +
+        '<button type="button" class="btn btn-line" data-action="open-appt" data-id="'+a.id+'">'+(a.phase?'Pointage':'Détails')+'</button>' +
         apptStatusActions(a) +
         (a.clientId
           ? '<button type="button" class="btn btn-line" data-action="open-client" data-id="' + a.clientId + '">Voir la fiche</button>'
@@ -1217,6 +1237,7 @@ function renderAppointments(){
       '<div><div class="admin-section-title" style="margin-bottom:6px;">Demandes de rendez-vous</div><div class="admin-section-sub" style="margin-bottom:0;">Envoyées depuis le formulaire du site, ou ajoutées ici directement.</div></div>' +
       '<button type="button" class="btn btn-fill" data-action="new-appt">+ Nouveau rendez-vous</button>' +
     '</div>' +
+    attendancePanels() +
     '<div class="admin-panel">' +
       (list.length
         ? '<div style="overflow-x:auto;"><table class="admin-table"><thead><tr><th>Client</th><th>Véhicule</th><th>Créneau souhaité</th><th>Intervention(s)</th><th>Statut</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>'
@@ -1231,11 +1252,11 @@ function renderClients(){
     var unpaid = c.invoices.filter(function(i){ return i.statut === 'impayée'; }).reduce(function(s, i){ return s + docTotal(i); }, 0);
     var search = searchKeys(c);
     return '<tr class="clickable" data-action="open-client" data-id="' + c.id + '" data-search="' + escapeHtml(search) + '">' +
-      '<td><strong>' + escapeHtml(c.nom) + '</strong></td>' +
+      '<td><strong>' + escapeHtml(c.nom) + '</strong>' + missedHint(c.id) + '</td>' +
       '<td class="muted">' + escapeHtml(c.tel || '—') + '</td>' +
       '<td class="muted">' + escapeHtml(c.email || '—') + '</td>' +
       '<td>' + c.vehicules.length + '</td>' +
-      '<td>' + (unpaid > 0
+      '<td data-panel="billing">' + (unpaid > 0
         ? '<span class="chip-status tone-unpaid"><span class="dot"></span>' + eur(unpaid) + '</span>'
         : '<span class="chip-status tone-paid"><span class="dot"></span>À jour</span>') +
       '</td>' +
@@ -1247,10 +1268,11 @@ function renderClients(){
       '<div><div class="admin-section-title" style="margin-bottom:6px;">Clients</div><div class="admin-section-sub" style="margin-bottom:0;">' + STATE.clients.length + ' fiche(s) enregistrée(s).</div></div>' +
       '<button type="button" class="btn btn-fill" data-action="new-client">+ Nouveau client</button>' +
     '</div>' +
+    duplicatePanel() + mileagePanel() +
     '<div class="admin-panel">' +
       '<input type="search" id="clientSearch" aria-label="Filtrer les clients" placeholder="Nom, plaque, téléphone, e-mail ou facture…" style="margin-bottom:18px;">' +
       (STATE.clients.length
-        ? '<div style="overflow-x:auto;"><table class="admin-table" id="clientsTable"><thead><tr><th>Nom</th><th>Téléphone</th><th>E-mail</th><th>Véhicules</th><th>Facturation</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+        ? '<div style="overflow-x:auto;"><table class="admin-table" id="clientsTable"><thead><tr><th>Nom</th><th>Téléphone</th><th>E-mail</th><th>Véhicules</th><th data-panel="billing">Facturation</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : '<div class="admin-empty">Aucun client pour le moment. Convertissez une demande de rendez-vous ou créez une fiche.</div>'
       ) +
     '</div>';
@@ -1309,7 +1331,7 @@ function renderClientDetail(id){
   var linkedAppts = STATE.appointments.filter(function(a){ return a.clientId === c.id; });
   var possibleAppts = STATE.appointments.filter(function(a){
     if(a.clientId) return false;
-    var telMatch = c.tel && a.tel && a.tel.replace(/\s+/g,'') === c.tel.replace(/\s+/g,'');
+    var telMatch = c.tel && a.tel && phoneKeys(a.tel)[0] === phoneKeys(c.tel)[0];
     var emailMatch = c.email && a.email && a.email.toLowerCase() === c.email.toLowerCase();
     var nomMatch = c.nom && a.nom && c.nom.trim().toLowerCase() === a.nom.trim().toLowerCase();
     return telMatch || emailMatch || nomMatch;
@@ -1317,7 +1339,7 @@ function renderClientDetail(id){
 
   var timelineEvents = [];
   linkedAppts.forEach(function(a){
-    timelineEvents.push({date: a.date, label: 'RDV — ' + (a.services || []).join(', '), sub: a.creneau, statusHtml: apptStatusChip(a.status)});
+    timelineEvents.push({date: a.date, label: 'RDV — ' + (a.services || []).join(', '), sub: a.creneau, statusHtml: attendanceLabel(a)});
   });
   c.quotes.forEach(function(q){
     var toneQ = q.statut === 'accepté' ? 'tone-accepted' : q.statut === 'refusé' ? 'tone-declined' : 'tone-sent';
@@ -1346,7 +1368,7 @@ function renderClientDetail(id){
       '<td>' + escapeHtml(fmtFr(a.date)) + '<br><span class="muted">' + escapeHtml(a.creneau || '') + '</span></td>' +
       '<td>' + escapeHtml(vehicule) + '</td>' +
       '<td>' + escapeHtml((a.services || []).join(', ')) + '</td>' +
-      '<td>' + apptStatusChip(a.status) + '</td>' +
+      '<td><button class="btn btn-line btn-sm" data-action="open-appt" data-id="'+a.id+'">' + attendanceLabel(a) + '</button></td>' +
       (showLink ? '<td><button type="button" class="btn btn-fill" data-action="link-appt" data-id="' + a.id + '" data-did="' + c.id + '">Rattacher à ce client</button></td>' : '') +
     '</tr>';
   }
@@ -1403,7 +1425,7 @@ function renderClientDetail(id){
           (c.adresse ? '<span>' + escapeHtml(c.adresse) + '</span>' : '') +
           '<span>Client depuis le ' + fmtFr((c.createdAt || '').slice(0, 10)) + '</span>' +
         '</div>' +
-        tagsHtml +
+        tagsHtml + missedHint(c.id) +
       '</div>' +
       '<div class="row-actions">' +
         '<button type="button" class="btn btn-line" data-action="edit-client" data-id="' + c.id + '">Modifier</button>' +
@@ -1411,13 +1433,14 @@ function renderClientDetail(id){
       '</div>' +
     '</div>' +
 
-    '<div class="admin-grid" style="grid-template-columns:repeat(3,1fr);">' +
-      '<div class="stat-card"><div class="label">Total impayé</div><div class="value' + (totalUnpaid > 0 ? ' warn' : ' ok') + '">' + eur(totalUnpaid) + '</div></div>' +
+    duplicatePanel(c) + mileagePanel(c) +
+    '<div class="admin-grid">' +
+      '<div class="stat-card" data-panel="billing"><div class="label">Total impayé</div><div class="value' + (totalUnpaid > 0 ? ' warn' : ' ok') + '">' + eur(totalUnpaid) + '</div></div>' +
       '<div class="stat-card"><div class="label">Véhicules</div><div class="value">' + c.vehicules.length + '</div></div>' +
-      '<div class="stat-card"><div class="label">Rendez-vous liés</div><div class="value">' + linkedAppts.length + '</div></div>' +
+      '<div class="stat-card" data-panel="agenda"><div class="label">Rendez-vous liés</div><div class="value">' + linkedAppts.length + '</div></div>' +
     '</div>' +
 
-    '<div class="admin-panel">' +
+    '<div class="admin-panel" data-panel="billing">' +
       '<div class="admin-panel-head"><h3>Fidélité</h3></div>' +
       '<p class="hint" style="margin-bottom:14px;">' + paidCount + ' facture(s) payée(s) au total — une remise fidélité tous les ' + FIDELITY_THRESHOLD + ' entretiens.</p>' +
       '<div class="fidelity-track"><div class="fidelity-fill" style="width:' + fidelityPct + '%;"></div></div>' +
@@ -1440,7 +1463,7 @@ function renderClientDetail(id){
       timelineHtml +
     '</div>' +
 
-    '<div class="admin-panel">' +
+    '<div class="admin-panel" data-panel="journal">' +
       '<div class="admin-panel-head"><h3>Journal des communications</h3></div>' +
       commLogHtml(c.communications) +
       (c.npsResponses && c.npsResponses.length
@@ -1469,12 +1492,12 @@ function renderClientDetail(id){
       '<div style="margin-top:12px;"><button type="button" class="btn btn-line" data-action="save-notes" data-id="' + c.id + '">Enregistrer les notes</button></div>' +
     '</div>' +
 
-    '<div class="admin-panel">' +
+    '<div class="admin-panel" data-panel="billing">' +
       '<div class="admin-panel-head"><h3>Devis</h3><button type="button" class="btn btn-fill" data-action="add-devis" data-id="' + c.id + '">+ Nouveau devis</button></div>' +
       docRows(c.quotes, 'quote') +
     '</div>' +
 
-    '<div class="admin-panel">' +
+    '<div class="admin-panel" data-panel="billing">' +
       '<div class="admin-panel-head"><h3>Factures</h3><button type="button" class="btn btn-fill" data-action="add-facture" data-id="' + c.id + '">+ Nouvelle facture</button></div>' +
       docRows(c.invoices, 'invoice') +
     '</div>' +
@@ -1546,8 +1569,8 @@ function renderReports(){
     '<div class="admin-section-sub">Activité de l\'atelier sur les 6 derniers mois.</div>' +
     '<div class="admin-grid">' +
       '<div class="stat-card"><div class="label">Taux de confirmation</div><div class="value ok">' + r.confirmationRate + ' %</div></div>' +
-      '<div class="stat-card"><div class="label">Total impayé</div><div class="value' + (r.totalUnpaid > 0 ? ' warn' : ' ok') + '">' + eur(r.totalUnpaid) + '</div></div>' +
-      '<div class="stat-card"><div class="label">Clients enregistrés</div><div class="value">' + r.clientCount + '</div></div>' +
+      '<div class="stat-card" data-panel="billing"><div class="label">Total impayé</div><div class="value' + (r.totalUnpaid > 0 ? ' warn' : ' ok') + '">' + eur(r.totalUnpaid) + '</div></div>' +
+      '<div class="stat-card" data-panel="clients"><div class="label">Clients enregistrés</div><div class="value">' + r.clientCount + '</div></div>' +
     '</div>' +
     '<div class="admin-grid-2">' +
       '<div class="admin-panel">' +
@@ -1670,7 +1693,8 @@ function renderAccounts(){
     return '<tr>' +
       '<td><strong>' + escapeHtml(u.username) + '</strong>' + (isSelf ? ' <span class="muted">(vous)</span>' : '') + '</td>' +
       '<td class="muted">' + escapeHtml(fmtFr((u.createdAt || '').slice(0, 10))) + '</td>' +
-      '<td>' + (list.length > 1 && !isSelf
+      '<td>' + (u.owner?'Compte principal':escapeHtml(u.permissions.map(k=>permissionLabels[k][0]).join(' · ') || 'Aucun accès')) + '</td>' +
+      '<td>' + (!u.owner?'<button class="btn btn-fill btn-sm" data-action="rights" data-id="'+u.id+'">Permissions</button> ':'') + (list.length > 1 && !isSelf
         ? '<button type="button" class="btn btn-line" data-action="delete-account" data-id="' + u.id + '">Supprimer</button>'
         : '') + '</td>' +
     '</tr>';
@@ -1682,7 +1706,7 @@ function renderAccounts(){
       '<button type="button" class="btn btn-fill" data-action="new-account">+ Nouveau compte</button>' +
     '</div>' +
     '<div class="admin-panel">' +
-      '<div style="overflow-x:auto;"><table class="admin-table"><thead><tr><th>Identifiant</th><th>Créé le</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div style="overflow-x:auto;"><table class="admin-table"><thead><tr><th>Identifiant</th><th>Créé le</th><th>Accès</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
     '</div>';
 }
 
@@ -1692,6 +1716,7 @@ function openAccountForm(){
     '<form id="accForm">' +
       '<div class="field" style="margin-bottom:16px;"><label>Identifiant<span class="req">*</span></label><input type="text" name="username" required autocomplete="off"></div>' +
       '<div class="field" style="margin-bottom:16px;"><label>Mot de passe (8 caractères min.)<span class="req">*</span></label><input type="password" name="password" required minlength="8" autocomplete="new-password"></div>' +
+      permissionsForm(['agenda','clients']) +
       '<p class="login-error" id="accError"></p>' +
       '<div class="modal-actions">' +
         '<button type="button" class="btn btn-line" data-close>Annuler</button>' +
@@ -1700,12 +1725,13 @@ function openAccountForm(){
     '</form>'
   );
   var form = document.getElementById('accForm');
+  bindPermissions(form);
   form.querySelector('[data-close]').onclick = closeModal;
   form.addEventListener('submit', function(e){
     e.preventDefault();
     var errorEl = document.getElementById('accError');
     errorEl.classList.remove('show');
-    api('POST', '/api/admin/users', {username: form.username.value.trim(), password: form.password.value})
+    api('POST', '/api/admin/users', {username: form.username.value.trim(), password: form.password.value, permissions:new FormData(form).getAll('permissions')})
       .then(function(){ return refreshState(); })
       .then(function(){ notice('Compte créé.', 'ok'); closeModal(); })
       .catch(function(err){
@@ -1719,6 +1745,7 @@ function openAccountForm(){
 function renderAdmin(){
   var el = document.getElementById('adminApp');
   if(!el || el.hidden) return;
+  if(!allowedTab(adminState.tab)) adminState.tab='dashboard';
 
   if(adminState.tab === 'atelier'){
     el.innerHTML = renderAtelier();
@@ -1729,6 +1756,7 @@ function renderAdmin(){
   var attentionTestimonials = (STATE.testimonials || []).filter(function(t){ return !t.published || t.note <= NEGATIVE_REVIEW_THRESHOLD; }).length;
 
   function tabBtn(key, label){
+    if(!allowedTab(key)) return '';
     var active = adminState.tab === key || (key === 'clients' && adminState.tab === 'client');
     return '<button type="button" class="admin-tab' + (active ? ' active' : '') + '" data-action="tab" data-tab="' + key + '">' + label + '</button>';
   }
@@ -1768,6 +1796,7 @@ function renderAdmin(){
     '</div></div>' +
     '<div class="admin-shell">' + content + '</div>';
 
+  restrictButtons(el);
   var activeTab = el.querySelector('.admin-tab.active');
   if(activeTab && activeTab.parentElement.scrollWidth > activeTab.parentElement.clientWidth){
     activeTab.parentElement.scrollLeft = activeTab.offsetLeft - activeTab.parentElement.offsetLeft - 16;
@@ -1795,7 +1824,7 @@ document.getElementById('adminApp').addEventListener('click', function(e){
   var id = target.getAttribute('data-id');
   var did = target.getAttribute('data-did');
 
-  if(workshopAction(action, target)) return;
+  if(reviewAction(action,target) || workshopAction(action, target)) return;
   if(action === 'tab'){
     adminState.tab = target.getAttribute('data-tab');
     adminState.clientId = null;

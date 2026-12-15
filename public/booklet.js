@@ -53,6 +53,7 @@
       <p class="hint">Le relevé augmente le kilométrage de la fiche si besoin. Pour le corriger à la baisse, modifiez le véhicule.</p>
       <div class="modal-actions"><button type="button" class="btn btn-line" data-back>Retour</button><button type="submit" class="btn btn-fill">Enregistrer</button></div></form>`);
     m.querySelector('[data-back]').onclick=()=>openBooklet(id);
+    watchMileage(m.querySelector('form'),'book',e.id,id);
     m.querySelector('form').onsubmit=async ev=>{
       ev.preventDefault();
       const f=ev.target;
@@ -105,6 +106,7 @@
       const b=await api('GET',path(id));
       if(!loading.isConnected) return;
       const m=display(layout(b,true));
+      restrictButtons(m);
       m.querySelector('[data-print]').onclick=()=>window.print();
       m.querySelector('[data-share]').onclick=()=>share(id,b.expires);
       m.querySelector('[data-add]').onclick=()=>edit(id);

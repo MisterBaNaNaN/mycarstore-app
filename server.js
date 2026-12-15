@@ -11,6 +11,8 @@ const reminders = require('./lib/reminders');
 const google = require('./lib/google');
 const schedule = require('./lib/schedule');
 const booklet = require('./lib/booklet');
+const access = require('./lib/access');
+const followup = require('./lib/followup');
 
 const app = express();
 app.set('trust proxy', true);
@@ -156,9 +158,15 @@ app.get('/api/me', (req, res) => {
 
 const adminRouter = express.Router();
 adminRouter.use(auth.requireAuth);
+adminRouter.use(access.authorize);
+adminRouter.patch('/users/:id/permissions', access.update);
+adminRouter.post('/clients/:id/merge', followup.merge);
+adminRouter.patch('/appointments/:id/attendance', followup.mark);
 
 adminRouter.get('/state', (req, res) => {
-  res.json({ ...state.getAdminState(), waitlist: schedule.waitlist() });
+  const data = state.getAdminState(req.access);
+  data.waitlist = req.access.permissions.includes('agenda') ? schedule.waitlist() : [];
+  res.json(followup.enrich(data));
 });
 
 adminRouter.get('/reports', (req, res) => {
@@ -187,7 +195,7 @@ adminRouter.patch('/appointments/:id', async (req, res) => {
   const id = Number(req.params.id);
   const status = req.body && req.body.status;
   if (!['en_attente', 'confirme', 'annule'].includes(status)) { res.status(400).json({ error: 'bad_status' }); return; }
-  const info = db.prepare('UPDATE appointments SET status = ? WHERE id = ?').run(status, id);
+  const info = db.prepare("UPDATE appointments SET attendance=CASE WHEN status=? THEN attendance ELSE '' END, status=? WHERE id=?").run(status,status,id);
   if (info.changes === 0) { res.status(404).json({ error: 'not_found' }); return; }
   const row = db.prepare('SELECT * FROM appointments WHERE id = ?').get(id);
   const notified = await notify.notifyAppointment(row, status);
@@ -206,13 +214,15 @@ adminRouter.patch('/appointments/:id/details', async (req, res) => {
   const info = db.prepare(`
     UPDATE appointments SET
       nom = ?, tel = ?, email = ?, marque = ?, modele = ?, annee = ?, km = ?, immat = ?,
-      services = ?, message = ?, pret = ?, date = ?, creneau = ?, flexible = ?, contactpref = ?
+      services = ?, message = ?, pret = ?, date = ?, creneau = ?, flexible = ?, contactpref = ?,
+      attendance = CASE WHEN date=? AND creneau=? AND nom=? AND tel=? THEN attendance ELSE '' END
     WHERE id = ?
   `).run(
     str(b.nom).trim(), str(b.tel).trim(), str(b.email).trim(),
     str(b.marque).trim(), str(b.modele).trim(), str(b.annee).trim(), str(b.km).trim(), str(b.immat).trim(),
     JSON.stringify(services), str(b.message).trim(), b.pret ? 1 : 0,
-    str(b.date).trim(), str(b.creneau).trim(), b.flexible ? 1 : 0, str(b.contactpref).trim(), id
+    str(b.date).trim(), str(b.creneau).trim(), b.flexible ? 1 : 0, str(b.contactpref).trim(),
+    str(b.date).trim(), str(b.creneau).trim(), str(b.nom).trim(), str(b.tel).trim(), id
   );
   if (info.changes === 0) { res.status(404).json({ error: 'not_found' }); return; }
   const row = db.prepare('SELECT * FROM appointments WHERE id = ?').get(id);
@@ -477,6 +487,8 @@ adminRouter.delete('/testimonials/:id', (req, res) => {
 });
 
 adminRouter.post('/users', (req, res) => {
+  const permissions = req.body?.permissions ?? access.initial;
+  if (!access.valid(permissions)) return res.status(400).json({error:'invalid_permissions'});
   const { username, password } = req.body || {};
   const uname = str(username).trim();
   if (!uname || !password || String(password).length < 8) { res.status(400).json({ error: 'invalid_input' }); return; }
@@ -485,8 +497,8 @@ adminRouter.post('/users', (req, res) => {
   const { hash, salt } = auth.hashPassword(password);
   const createdAt = new Date().toISOString();
   const result = db.prepare(`
-    INSERT INTO admin_users (username, password_hash, password_salt, created_at) VALUES (?, ?, ?, ?)
-  `).run(uname, hash, salt, createdAt);
+    INSERT INTO admin_users (username, password_hash, password_salt, created_at, permissions) VALUES (?, ?, ?, ?, ?)
+  `).run(uname, hash, salt, createdAt, JSON.stringify([...new Set(permissions)]));
   res.status(201).json({ id: result.lastInsertRowid, username: uname });
 });
 

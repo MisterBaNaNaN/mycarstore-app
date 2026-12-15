@@ -91,6 +91,17 @@ En plus des avis laissés directement sur le site (modérés depuis l'onglet "Av
    - `GOOGLE_PLACES_API_KEY` = la clé créée
    - `GOOGLE_PLACE_ID` = l'identifiant trouvé à l'étape 2
 
+## Accès des employés et suivi de l’atelier
+
+Le compte le plus ancien encore présent, identifié par le plus petit numéro, conserve tous les droits. Lui seul gère les comptes dans **Comptes → Permissions**. Les autres comptes existants gardent leurs accès opérationnels, sauf la fusion qui demande une autorisation explicite. À la création, seuls l’agenda et les clients sont cochés. Le serveur vérifie les droits à chaque requête. Une modification se reflète à l’écran à la prochaine actualisation, normalement sous 25 secondes.
+
+- **Agenda** comprend les rendez-vous, le mode atelier, le pointage et la liste d’attente. **Clients** inclut les véhicules et le partage des carnets. Le carnet affiche les libellés des interventions facturées sans les montants.
+- **Devis et factures** exige l’accès aux clients. Les rapports et la fusion nécessitent les droits de facturation et d’agenda. Le droit de suppression s’applique aux rubriques attribuées. Supprimer un client ou un véhicule requiert aussi les accès à l’agenda et à la facturation.
+- **Clients → Doublons possibles** propose les paires ayant le même téléphone, e-mail ou nom normalisé. La fusion est définitive et requiert une confirmation. Les valeurs différentes sont ajoutées aux notes. Les véhicules restent distincts, même à plaque identique, pour conserver leurs carnets et leurs liens de partage. Si plusieurs fiches correspondent à une demande, vérifiez le rattachement dans la fiche client.
+- **Rendez-vous → Présences à vérifier** réunit les créneaux confirmés et terminés. Le garage choisit « Présent » ou « Absent » et peut corriger ce choix. Le pointage est interne, sans message au client. Les absences sont regroupées par fiche ou, à défaut, par téléphone. Un changement de créneau ou de statut efface le pointage.
+- **Clients → Kilométrages à vérifier** compare les relevés datés des carnets, documents et rendez-vous confirmés, et le compteur actuel. Les déclarations de RDV exigent une plaque identifiée sans ambiguïté sur la fiche. Une baisse déclenche un avertissement. L’équipe peut saisir un historique ancien et corriger le document ou le véhicule concerné.
+- **Fiche client → Nouveau devis** suggère les prestations du prochain rendez-vous, ou du dernier, les travaux reportés, les modèles et les lignes déjà facturées. Choisir le véhicule affine la sélection. Vérifiez les prix unitaires et quantités repris avant de valider. Les suggestions sans tarif exigent un prix. L’assistant fonctionne localement sans service externe.
+
 ## Sécurité — à faire avant un vrai lancement public
 
 - Change le mot de passe admin par défaut dès la première connexion (bouton "Mot de passe" dans l'admin).
