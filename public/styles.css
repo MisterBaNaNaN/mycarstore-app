@@ -104,7 +104,9 @@ header .bar{
   gap:2px;
 }
 .logo .m{color:var(--lime);}
-nav.primary{display:flex; align-items:center; gap:34px;}
+nav.primary{display:flex; align-items:center; gap:clamp(16px,2vw,28px);}
+nav.primary a.portal-link{color:var(--lime);white-space:nowrap}
+@media(min-width:1081px){nav.primary a.btn{display:none}}
 nav.primary a{
   font-family:var(--font-mono);
   font-size:0.78rem;
@@ -175,7 +177,7 @@ nav.primary a:hover::after, nav.primary a:focus-visible::after{width:100%;}
 }
 .navtoggle svg{width:18px;height:18px;}
 
-@media (max-width:860px){
+@media (max-width:1080px){
   nav.primary{
     position:fixed; inset:64px 0 0 0;
     background:var(--ink);
@@ -530,6 +532,21 @@ section{padding:104px 0;}
   body{padding-bottom:64px;}
 }
 .mobilebar .btn{flex:1; justify-content:center;}
+.visitor-button{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));display:grid;place-items:center;z-index:85;width:46px;height:46px;border:1px solid var(--lime);border-radius:50%;background:var(--ink);color:var(--lime);font:500 26px/1 var(--font-body);cursor:pointer;box-shadow:0 6px 20px #0006}
+.mobilebar .visitor-button{position:static;flex:none}
+.visitor-button:hover{background:var(--lime);color:var(--ink)}
+.visitor-dialog{margin:auto;padding:20px;width:min(410px,92vw);color:var(--paper);background:var(--surface);border:1px solid var(--line);border-radius:12px}
+.visitor-dialog::backdrop{background:#000b;backdrop-filter:blur(4px)}
+.visitor-dialog div,.visitor-dialog a{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.visitor-dialog h2{font-size:1.2rem}
+.visitor-dialog div{margin-bottom:16px}
+.visitor-dialog a{padding:15px 3px;border-top:1px solid var(--line);font-size:.92rem;text-decoration:none}
+.visitor-dialog a:hover,.visitor-dialog a span{color:var(--lime)}
+@media(max-width:440px){
+  .mobilebar{padding-inline:10px;gap:7px}
+  .mobilebar .btn{padding-inline:7px;font-size:.7rem}
+}
+@media print{.visitor-button,.visitor-dialog{display:none!important}}
 
 /* ---------- closure banner ---------- */
 .closure-banner{
@@ -541,7 +558,7 @@ section{padding:104px 0;}
   padding-top:calc(1px + 70px);
 }
 header.scrolled + .closure-banner .wrap{padding-top:1px;}
-@media (max-width:860px){ .closure-banner .wrap{padding-top:64px;} }
+@media (max-width:1080px){ .closure-banner .wrap{padding-top:64px;} }
 
 /* =====================================================================
    ADMIN

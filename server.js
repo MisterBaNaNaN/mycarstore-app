@@ -13,6 +13,7 @@ const schedule = require('./lib/schedule');
 const booklet = require('./lib/booklet');
 const access = require('./lib/access');
 const followup = require('./lib/followup');
+const portal = require('./lib/portal');
 
 const app = express();
 app.set('trust proxy', true);
@@ -120,6 +121,11 @@ app.post('/api/testimonials', (req, res) => {
 
 app.post('/api/appointments', (req, res) => schedule.submit(req, res));
 app.post('/api/booklet', booklet.readShared);
+app.use('/api/client', portal.router);
+app.get('/client', (req,res) => {
+  res.set({'Cache-Control':'no-store','Referrer-Policy':'no-referrer'});
+  res.sendFile(path.join(__dirname,'public','client.html'));
+});
 
 /* ---------------------------------------------------------------------- */
 /* Auth endpoints                                                         */
@@ -159,6 +165,10 @@ app.get('/api/me', (req, res) => {
 const adminRouter = express.Router();
 adminRouter.use(auth.requireAuth);
 adminRouter.use(access.authorize);
+adminRouter.get('/clients/:id/portal', portal.manage);
+adminRouter.post('/clients/:id/portal', portal.manage);
+adminRouter.get('/appointments/:id/slots', schedule.moveSlots);
+adminRouter.patch('/appointments/:id/move', schedule.move);
 adminRouter.patch('/users/:id/permissions', access.update);
 adminRouter.post('/clients/:id/merge', followup.merge);
 adminRouter.patch('/appointments/:id/attendance', followup.mark);
@@ -215,14 +225,16 @@ adminRouter.patch('/appointments/:id/details', async (req, res) => {
     UPDATE appointments SET
       nom = ?, tel = ?, email = ?, marque = ?, modele = ?, annee = ?, km = ?, immat = ?,
       services = ?, message = ?, pret = ?, date = ?, creneau = ?, flexible = ?, contactpref = ?,
-      attendance = CASE WHEN date=? AND creneau=? AND nom=? AND tel=? THEN attendance ELSE '' END
+      attendance = CASE WHEN date=? AND creneau=? AND nom=? AND tel=? THEN attendance ELSE '' END,
+      client_verified = CASE WHEN nom=? AND tel=? AND email=? THEN client_verified ELSE 0 END
     WHERE id = ?
   `).run(
     str(b.nom).trim(), str(b.tel).trim(), str(b.email).trim(),
     str(b.marque).trim(), str(b.modele).trim(), str(b.annee).trim(), str(b.km).trim(), str(b.immat).trim(),
     JSON.stringify(services), str(b.message).trim(), b.pret ? 1 : 0,
     str(b.date).trim(), str(b.creneau).trim(), b.flexible ? 1 : 0, str(b.contactpref).trim(),
-    str(b.date).trim(), str(b.creneau).trim(), str(b.nom).trim(), str(b.tel).trim(), id
+    str(b.date).trim(), str(b.creneau).trim(), str(b.nom).trim(), str(b.tel).trim(),
+    str(b.nom).trim(), str(b.tel).trim(), str(b.email).trim(), id
   );
   if (info.changes === 0) { res.status(404).json({ error: 'not_found' }); return; }
   const row = db.prepare('SELECT * FROM appointments WHERE id = ?').get(id);
@@ -240,7 +252,8 @@ adminRouter.patch('/appointments/:id/link', (req, res) => {
   const id = Number(req.params.id);
   const clientId = Number(req.body && req.body.clientId);
   if (!clientId) { res.status(400).json({ error: 'bad_client_id' }); return; }
-  const info = db.prepare('UPDATE appointments SET client_id = ? WHERE id = ?').run(clientId, id);
+  if (!db.prepare('SELECT 1 FROM clients WHERE id=?').get(clientId)) return res.sendStatus(404);
+  const info = db.prepare('UPDATE appointments SET client_id = ?,client_verified=1 WHERE id = ?').run(clientId, id);
   if (info.changes === 0) { res.status(404).json({ error: 'not_found' }); return; }
   res.json({ ok: true });
 });

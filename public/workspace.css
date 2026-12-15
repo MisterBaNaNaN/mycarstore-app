@@ -1,0 +1,69 @@
+/* Navigation des dossiers */
+.client-header>div,.client-header .meta-line>*{min-width:0;overflow-wrap:anywhere}
+.record-tabs{display:flex;gap:4px;padding:5px;border:1px solid var(--line);border-radius:11px;background:var(--surface);margin-bottom:20px}
+.record-tabs button,.quick-options button,.quick-search{display:flex;justify-content:center;align-items:center;gap:8px;cursor:pointer;background:transparent;border:0;color:#d4d5d9;font:700 .88rem var(--font-body)}
+.record-tabs button{min-height:42px;border-radius:7px;flex:1}
+.record-tabs button:hover,.quick-options button:hover,.quick-search:hover{background:#24262a;color:var(--paper)}
+.record-tabs small{font:400 .72rem var(--font-mono);opacity:.78}
+.record-tabs [aria-pressed=true],.record-tabs [aria-pressed=true]:hover{background:var(--lime);color:var(--ink)}
+.client-pane{padding:0}
+.client-pane[hidden]{display:none}
+.client-pane .review-panel{margin-bottom:14px}
+.client-pane .client-numbers{margin-bottom:16px;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.client-pane .hint{color:#bdc0c6;font:400 .9rem/1.55 var(--font-body)}
+.record-rdv{justify-content:flex-end;margin-bottom:12px}
+#garageStatus{scroll-margin:160px}
+.quick-button{display:flex;align-items:center;gap:9px;position:fixed;z-index:90;right:max(18px,calc((100vw - 1200px)/2));bottom:calc(18px + env(safe-area-inset-bottom));padding:10px 18px;background:var(--lime);border-radius:40px;border:1px solid #eaff71;color:var(--ink);box-shadow:0 6px 22px #0008;cursor:pointer;font:700 .85rem var(--font-body)}
+.quick-button:hover{background:#edff69}
+.quick-button span{font:500 26px/1 var(--font-body)}
+.quick-heading,.move-from{margin:0 0 18px;font-size:.95rem;overflow-wrap:anywhere}
+.quick-heading,.move-from strong{color:var(--lime)}
+.quick-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.quick-options button,.quick-search{justify-content:flex-start;background:var(--ink);border:1px solid var(--line);border-radius:7px;padding:11px;min-height:54px;text-align:left}
+.quick-options span,.quick-search span{color:var(--lime);font-size:1.2rem}
+.quick-search{justify-content:space-between;margin-top:12px;width:100%}
+#quickResults{max-height:48vh;overflow:auto}
+#portalAdmin{font-size:.91rem;line-height:1.6;overflow-wrap:anywhere}
+#portalAdmin p{color:#c6c8ce;margin:14px 0}
+#portalAdmin .btn{margin:4px 4px 4px 0}
+.portal-owner{background:var(--ink);border-left:3px solid var(--lime);padding:10px 14px}
+.portal-owner small{display:block;color:var(--lime);font:400 .8rem/1.6 var(--font-mono)}
+#inviteUrl{font:400 .86rem var(--font-mono)}
+/* Agenda */
+.cal-grid{grid-template-columns:repeat(7,minmax(0,1fr))}
+.cal-appt{white-space:normal;overflow-wrap:anywhere;line-height:1.35;min-height:34px;margin-bottom:5px;position:relative}
+.cal-appt-time{display:block}
+.cal-appt[draggable=true]{cursor:grab;padding-left:22px}
+.cal-grip{position:absolute;inset:0 auto 0 0;display:grid;place-items:center;width:22px;touch-action:none;user-select:none;-webkit-touch-callout:none;font-size:1rem}
+.cal-dragging{opacity:.42}
+.cal-target{outline:2px solid var(--lime)!important;outline-offset:-2px;background:#1f250d}
+.move-ghost{position:fixed;top:0;left:0;z-index:130;pointer-events:none;color:var(--ink);background:var(--lime);border-radius:8px;width:194px;font:700 .8rem var(--font-body);padding:11px;box-shadow:0 3px 14px #0007;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#moveForm .field{margin-bottom:14px}
+#moveHint{min-height:40px;color:#c5c6cb;margin-bottom:16px}
+#moveForm button:disabled{opacity:.42;cursor:default}
+@media(pointer:coarse){
+  .cal-inner{min-width:850px}
+  .cal-grip{width:30px;font-size:1.2rem}
+  .cal-appt[draggable=true]{padding-left:30px;min-height:45px}
+}
+@media(max-width:800px){
+  .record-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .record-tabs button{padding:4px;gap:4px;font-size:.8rem}
+  .client-header{gap:14px;margin-bottom:14px}
+  .client-header .meta-line{gap:6px 14px;font-size:.76rem}
+  .client-header .row-actions{gap:6px}
+  .client-header .row-actions .btn{font-size:.67rem;padding:10px}
+  .admin-shell .client-numbers{grid-template-columns:repeat(auto-fit,minmax(78px,1fr))!important;gap:5px}
+  .client-numbers .stat-card{padding:10px;overflow-wrap:anywhere}
+  .client-numbers .stat-card .label{font-size:.62rem;letter-spacing:0;min-height:26px;color:#b9bbc2}
+  .client-numbers .stat-card .value{font-size:1.2rem}
+  .quick-button{padding:0;width:49px;height:49px;justify-content:center;right:13px}
+  .quick-button b{display:none}
+  .quick-options button{font-size:.8rem;padding:8px}
+  .cal-day{padding:5px}
+}
+@media(max-width:420px){
+  .record-tabs small{display:none}
+  .record-tabs button{font-size:.75rem}
+  .quick-options{gap:6px}
+}

@@ -102,6 +102,22 @@ Le compte le plus ancien encore présent, identifié par le plus petit numéro, 
 - **Clients → Kilométrages à vérifier** compare les relevés datés des carnets, documents et rendez-vous confirmés, et le compteur actuel. Les déclarations de RDV exigent une plaque identifiée sans ambiguïté sur la fiche. Une baisse déclenche un avertissement. L’équipe peut saisir un historique ancien et corriger le document ou le véhicule concerné.
 - **Fiche client → Nouveau devis** suggère les prestations du prochain rendez-vous, ou du dernier, les travaux reportés, les modèles et les lignes déjà facturées. Choisir le véhicule affine la sélection. Vérifiez les prix unitaires et quantités repris avant de valider. Les suggestions sans tarif exigent un prix. L’assistant fonctionne localement sans service externe.
 
+## Espace client
+
+1. Dans **Clients**, ouvrez une fiche et vérifiez que les coordonnées, le véhicule et les documents appartiennent à cette personne.
+2. Cliquez sur **Espace client → Créer une invitation**. Copiez le lien et remettez-le personnellement au client après avoir vérifié son identité. Le lien donne accès à son dossier. Il est à usage unique et valable 24 h. Le garage choisit comment le transmettre.
+3. Le client ouvre le lien et crée son mot de passe de 10 caractères minimum. Il conserve son identifiant MCS affiché après activation pour se reconnecter sur **/client**. Il peut consulter ses rendez-vous et sa fidélité, et imprimer ou enregistrer ses devis et factures en PDF. Une facture payée rapporte un point selon le seuil configuré à l’atelier.
+
+Le compte principal peut déléguer la gestion des invitations dans **Comptes → Permissions → Espace client**. Ce droit nécessite l’agenda, les fiches et la facturation. Si un mot de passe est perdu, le garage peut réinitialiser l’accès et remettre une nouvelle invitation. La réinitialisation et la révocation coupent les anciennes sessions. Une fusion désactive les deux comptes clients. Créez une invitation pour la fiche réunie.
+
+Un rendez-vous rattaché uniquement par nom reste masqué si les coordonnées diffèrent. Dans l’onglet **RDV** de la fiche, le garage peut vérifier le rattachement et autoriser l’affichage après contrôle. Les notes internes, communications, pointages et autres dossiers ne sont pas inclus dans l’espace client.
+
+## Utiliser l’atelier
+
+- **Fiche client** regroupe l’aperçu avec notes et fidélité, les véhicules, les rendez-vous, les devis, les factures et l’historique. Les onglets dépendent des droits de l’employé.
+- **Agenda** permet de glisser un rendez-vous en attente ou confirmé vers une date, puis de valider l’horaire. Sur téléphone, faites glisser la poignée. Le bouton **Déplacer** permet aussi de sélectionner un autre mois. Un rendez-vous annulé ou déjà pointé ne peut pas être déplacé par ce raccourci. Le serveur vérifie à nouveau la disponibilité avant d’enregistrer le déplacement. Le statut est conservé et le client ne reçoit aucun message automatique.
+- **Actions rapides** est accessible par le bouton **+**. Dans l’administration, les raccourcis utilisent la fiche ouverte lorsque c’est possible. Sur le site public, les actions concernent le garage et l’espace client.
+
 ## Sécurité — à faire avant un vrai lancement public
 
 - Change le mot de passe admin par défaut dès la première connexion (bouton "Mot de passe" dans l'admin).

@@ -66,6 +66,7 @@ function comparePair(key) {
       <small>${escapeHtml(c.notes || 'Aucune note')}</small></label>`).join('')}</div>
     ${can('merge')?`<div id="previewPair" aria-live="polite"></div>
       <p class="hint">Les coordonnées manquantes seront complétées et les variantes conservées dans les notes. Les historiques, documents et étiquettes seront réunis. Chaque véhicule gardera son carnet.</p>
+      <p class="hint">Les accès aux deux espaces clients seront désactivés. Créez ensuite une nouvelle invitation sur la fiche conservée.</p>
       <label class="queue-opt"><input type="checkbox" required> Je confirme qu’il s’agit de la même personne. Cette fusion est définitive.</label>
       <div class="modal-actions"><button type="submit" class="btn btn-fill" disabled>Fusionner les fiches</button></div>`:''}</form>`);
   const f=document.getElementById('pairForm');

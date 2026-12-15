@@ -2,6 +2,7 @@ const permissionLabels = {
   agenda:['Agenda','RDV, présences, atelier et liste d’attente'],
   clients:['Clients','Fiches, véhicules, carnets et partage'],
   billing:['Devis et factures','Tarifs, paiements, modèles et fidélité'],
+  portal:['Espace client','Invitations, réinitialisation et révocation des accès clients'],
   reports:['Rapports','Statistiques et impayés'],
   reviews:['Avis','Modération et réponses de satisfaction'],
   settings:['Réglages','Fermeture, surcharge et fidélité'],

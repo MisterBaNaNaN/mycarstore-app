@@ -4,10 +4,6 @@ function todayStr(){
   var d = new Date();
   return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
 }
-function fmtFr(dateStr){
-  if(!dateStr) return '—';
-  return new Date(dateStr + 'T00:00:00').toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'});
-}
 function fmtFrDateTime(isoStr){
   if(!isoStr) return '—';
   return new Date(isoStr).toLocaleString('fr-FR', {day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit'});
@@ -18,31 +14,6 @@ function creneauStartMinutes(creneau){
   var h = parseInt(m[1], 10);
   var mi = m[2] ? parseInt(m[2], 10) : 0;
   return h * 60 + mi;
-}
-function eur(n){
-  return (Math.round((n || 0) * 100) / 100).toLocaleString('fr-FR', {minimumFractionDigits:2, maximumFractionDigits:2}) + ' €';
-}
-function escapeHtml(str){
-  return String(str == null ? '' : str).replace(/[&<>"']/g, function(c){
-    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-  });
-}
-function docSubtotal(entry){
-  return (entry.items || []).reduce(function(s, it){ return s + (it.qty || 0) * (it.price || 0); }, 0);
-}
-function docDiscountAmount(entry){
-  var subtotal = docSubtotal(entry);
-  if(entry.discountType === 'percent') return subtotal * ((entry.discountValue || 0) / 100);
-  if(entry.discountType === 'fixed') return Math.min(subtotal, entry.discountValue || 0);
-  return 0;
-}
-function docTotal(entry){
-  return Math.max(0, docSubtotal(entry) - docDiscountAmount(entry));
-}
-function discountLabel(entry){
-  if(entry.discountType === 'percent') return '-' + entry.discountValue + '%';
-  if(entry.discountType === 'fixed') return '-' + eur(entry.discountValue);
-  return '';
 }
 function findClient(id){
   id = parseInt(id, 10);
@@ -128,7 +99,7 @@ function pollForUpdates(){
     notifyBaseline.initialized = true;
 
     var modalOpen = !!document.getElementById('modalOverlay');
-    if(!modalOpen && !document.querySelector('.admin-tools[open],.review-panel[open]') && adminState.tab !== 'client' && !document.activeElement?.matches('input,textarea,select')){
+    if(!modalOpen && !document.querySelector('.admin-tools[open],.review-panel[open],.cal-dragging') && adminState.tab !== 'client' && !document.activeElement?.matches('input,textarea,select')){
       renderAdmin();
     }
   }).catch(function(){});
@@ -727,78 +698,7 @@ function openPrintableDoc(clientId, itemId, kind){
   var entry = list.find(function(x){ return x.id === itemId; });
   if(!entry) return;
 
-  var veh = entry.vehiculeId ? c.vehicules.find(function(v){ return v.id === entry.vehiculeId; }) : null;
-  if(veh) veh = Object.assign({}, veh, {km:entry.vehiculeKm});
-  var subtotal = docSubtotal(entry);
-  var total = docTotal(entry);
-  var hasDiscount = entry.discountType && docDiscountAmount(entry) > 0;
-  var docNumber = (kind === 'quote' ? 'DEVIS-' : 'FACT-') + entry.id;
-  var docTitle = kind === 'quote' ? 'Devis' : 'Facture';
-
-  var rowsHtml = entry.items.map(function(it){
-    return '<tr><td>' + escapeHtml(it.label) + '</td><td class="num">' + it.qty + '</td><td class="num">' + eur(it.price) + '</td><td class="num">' + eur(it.qty * it.price) + '</td></tr>';
-  }).join('');
-
-  var html = '<!doctype html><html lang="fr"><head><meta charset="UTF-8"><title>' + docTitle + ' ' + docNumber + '</title>' +
-    '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Manrope:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap">' +
-    '<style>' +
-      '*{box-sizing:border-box;} body{font-family:Manrope,system-ui,sans-serif; color:#111; margin:0; padding:48px; background:#fff;}' +
-      '.head{display:flex; justify-content:space-between; align-items:flex-start; border-bottom:3px solid #111; padding-bottom:20px; margin-bottom:28px;}' +
-      '.brand{font-family:Oswald,sans-serif; font-weight:700; font-size:1.6rem; text-transform:uppercase; letter-spacing:0.02em;}' +
-      '.brand .m{color:#8a9a00;}' +
-      '.brand-meta{font-family:"Space Mono",monospace; font-size:0.75rem; color:#444; margin-top:8px; line-height:1.6;}' +
-      '.doc-title{text-align:right;}' +
-      '.doc-title h1{font-family:Oswald,sans-serif; font-size:1.8rem; text-transform:uppercase; margin:0;}' +
-      '.doc-title .num{font-family:"Space Mono",monospace; font-size:0.85rem; color:#444; margin-top:6px;}' +
-      '.parties{display:flex; justify-content:space-between; margin-bottom:32px; gap:24px;}' +
-      '.party h3{font-family:"Space Mono",monospace; font-size:0.7rem; text-transform:uppercase; letter-spacing:0.08em; color:#888; margin:0 0 8px;}' +
-      '.party p{margin:0; line-height:1.6; font-size:0.92rem;}' +
-      'table{width:100%; border-collapse:collapse; margin-bottom:24px;}' +
-      'th{font-family:"Space Mono",monospace; font-size:0.68rem; text-transform:uppercase; letter-spacing:0.06em; color:#888; text-align:left; padding:10px 8px; border-bottom:2px solid #111;}' +
-      'td{padding:12px 8px; border-bottom:1px solid #ddd; font-size:0.92rem;}' +
-      '.num{text-align:right; font-family:"Space Mono",monospace;}' +
-      '.totals{margin-left:auto; width:280px;}' +
-      '.totals .row{display:flex; justify-content:space-between; padding:8px 0; font-family:"Space Mono",monospace; font-size:0.9rem;}' +
-      '.totals .grand{border-top:2px solid #111; margin-top:6px; padding-top:12px; font-weight:700; font-size:1.1rem;}' +
-      '.footer{margin-top:48px; padding-top:16px; border-top:1px solid #ddd; font-size:0.72rem; color:#888; font-family:"Space Mono",monospace; line-height:1.6;}' +
-      '.printbar{margin-bottom:24px;}' +
-      '.printbar button{font-family:"Space Mono",monospace; font-size:0.8rem; text-transform:uppercase; letter-spacing:0.06em; padding:10px 18px; background:#dcfa00; border:1px solid #111; border-radius:2px; cursor:pointer;}' +
-      '@media print{ .printbar{display:none;} body{padding:0;} }' +
-    '</style></head><body>' +
-      '<div class="printbar"><button type="button" id="printBtn">Imprimer / Enregistrer en PDF</button></div>' +
-      '<div class="head">' +
-        '<div class="brand"><span class="m">MY</span>CARSTORE' +
-          '<div class="brand-meta">434 rue de la Basinière, ZAC des Tourelles<br>90120 Morvillars<br>03 65 67 69 62 — contact@mycarstore.fr<br>SIRET 944 840 842 00016</div>' +
-        '</div>' +
-        '<div class="doc-title"><h1>' + docTitle + '</h1><div class="num">N° ' + docNumber + '<br>' + fmtFr(entry.date) + '</div></div>' +
-      '</div>' +
-      '<div class="parties">' +
-        '<div class="party"><h3>Client</h3><p>' + escapeHtml(c.nom) + (c.adresse ? '<br>' + escapeHtml(c.adresse) : '') + (c.tel ? '<br>' + escapeHtml(c.tel) : '') + (c.email ? '<br>' + escapeHtml(c.email) : '') + '</p></div>' +
-        (veh ? '<div class="party"><h3>Véhicule</h3><p>' + escapeHtml([veh.marque, veh.modele].filter(Boolean).join(' ')) + (veh.immat ? '<br>Immat. ' + escapeHtml(veh.immat) : '') + (veh.annee ? '<br>Année ' + escapeHtml(veh.annee) : '') + (veh.km ? '<br>Kilométrage : ' + escapeHtml(veh.km) + ' km' : '') + '</p></div>' : '') +
-      '</div>' +
-      '<table><thead><tr><th>Désignation</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Total</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
-      '<div class="totals">' +
-        (hasDiscount
-          ? '<div class="row"><span>Sous-total</span><span>' + eur(subtotal) + '</span></div>' +
-            '<div class="row"><span>Remise (' + escapeHtml(discountLabel(entry)) + ')</span><span>-' + eur(docDiscountAmount(entry)) + '</span></div>'
-          : '') +
-        '<div class="row grand"><span>Total ' + (kind === 'quote' ? 'devis' : 'TTC') + '</span><span>' + eur(total) + '</span></div>' +
-      '</div>' +
-      '<div class="footer">MyCarStore — SAS MYCARSTORE SERVICES — SIRET 944 840 842 00016<br>' +
-        (kind === 'quote' ? 'Devis valable 30 jours à compter de sa date d\'émission. Sans engagement.' : 'Facture émise par SAS MYCARSTORE SERVICES.') +
-      '</div>' +
-    '</body></html>';
-
-  var win = window.open('', '_blank');
-  if(!win){
-    notice('Autorisez les fenêtres pop-up pour générer le PDF.', 'warn');
-    return;
-  }
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
-  var printBtn = win.document.getElementById('printBtn');
-  if(printBtn){ printBtn.addEventListener('click', function(){ win.print(); }); }
+  printWorkshopDocument(c, entry, kind, notice);
 }
 
 /* ---------- appointment detail (from agenda or list) ---------- */
@@ -832,6 +732,7 @@ function openApptDetail(apptId){
       ? '<button type="button" class="btn btn-line" id="ma-client">Voir la fiche client</button>'
       : '<button type="button" class="btn btn-line" id="ma-convert">Créer la fiche client</button>') +
       '<button type="button" class="btn btn-line" id="ma-edit">Modifier</button>' +
+      (canMove(a)?'<button type="button" class="btn btn-line" id="ma-move">Déplacer</button>':'') +
       '<button type="button" class="btn btn-line" id="ma-delete">Supprimer</button>';
 
     wrap.querySelectorAll('[data-action]').forEach(function(btn){
@@ -867,6 +768,8 @@ function openApptDetail(apptId){
       }).catch(function(){});
       closeModal();
     };
+    const moveBtn=document.getElementById('ma-move');
+    if(moveBtn) moveBtn.onclick=()=>openMove(a,a.date);
     document.getElementById('ma-edit').onclick = function(){
       openApptForm(a);
     };
@@ -881,7 +784,7 @@ function openApptDetail(apptId){
   renderActions();
 }
 
-function openApptForm(existing, queued){
+function openApptForm(existing, queued, client){
   var isEdit = !!existing;
   var serviceOptions = ['Entretien / révision','Diagnostic panne','Pneumatiques','Pièces & accessoires','Multimédia / LED','Contre-visite','Autre'];
   var selected = isEdit ? (existing.services || []) : [];
@@ -931,6 +834,15 @@ function openApptForm(existing, queued){
   );
 
   var form = document.getElementById('apptForm');
+  if(client && !existing && !queued){
+    form.nom.value=client.nom;
+    form.nom.readOnly=true;
+    form.tel.value=client.tel || '';
+    form.email.value=client.email || '';
+    if(client.vehicules.length===1){
+      for(const field of ['marque','modele','immat','annee','km']) form.elements[field].value=client.vehicules[0][field] || '';
+    }
+  }
   if(queued) setupQueueForm(form);
   form.querySelector('[data-close]').onclick = closeModal;
 
@@ -973,6 +885,7 @@ function openApptForm(existing, queued){
       message: form.message.value.trim(), date: form.date.value, creneau: form.creneau.value.trim(),
       contactpref: form.contactpref.value
     };
+    if(client && !existing && !queued) payload.clientId=client.id;
     if(queued){
       payload.waitlist = true;
       payload.flexible = form.flexible.checked;
@@ -1098,7 +1011,7 @@ function renderDashboard(){
       '<div class="stat-card" data-panel="clients"><div class="label">Clients enregistrés</div><div class="value">' + STATE.clients.length + '</div></div>' +
       '<div class="stat-card" data-panel="billing"><div class="label">Total impayé</div><div class="value' + (totalUnpaid > 0 ? ' warn' : ' ok') + '">' + eur(totalUnpaid) + '</div></div>' +
     '</div>' +
-    '<div class="admin-panel" data-panel="settings">' +
+    '<div class="admin-panel" id="garageStatus" data-panel="settings">' +
       '<div class="admin-panel-head"><h3>Statut de l\'atelier</h3></div>' +
       '<div class="status-options">' + statusCards + '</div>' +
     '</div>' +
@@ -1147,12 +1060,13 @@ function renderAgenda(){
     var iso = year + '-' + pad2(month + 1) + '-' + pad2(d);
     var dayAppts = (apptsByDate[iso] || []).slice().sort(function(a, b){ return creneauStartMinutes(a.creneau) - creneauStartMinutes(b.creneau); });
     var isToday = iso === todayIso;
-    cells += '<div class="cal-day' + (isToday ? ' today' : '') + '">' +
+    cells += '<div class="cal-day' + (isToday ? ' today' : '') + '" data-date="' + iso + '">' +
       '<div class="cal-day-num">' + d + '</div>' +
       '<div class="cal-appts">' +
         dayAppts.map(function(a){
           var toneClass = a.status === 'confirme' ? 'cal-confirme' : a.status === 'annule' ? 'cal-annule' : 'cal-attente';
-          return '<button type="button" class="cal-appt ' + toneClass + '" data-action="open-appt" data-id="' + a.id + '">' +
+          return '<button type="button" class="cal-appt ' + toneClass + '" data-action="open-appt" data-id="' + a.id + '"' + (canMove(a)?' draggable="true"':'') + '>' +
+            (canMove(a)?'<span aria-hidden="true" class="cal-grip">⠿</span>':'') +
             '<span class="cal-appt-time">' + escapeHtml(a.creneau || '') + '</span> ' + escapeHtml(a.nom) + (a.attendance==='absent'?' · Absent':a.attendance?' · Présent':'') +
           '</button>';
         }).join('') +
@@ -1163,7 +1077,7 @@ function renderAgenda(){
   return '' +
     '<div class="admin-section-title">Agenda</div>' +
     queueBanner() +
-    '<div class="admin-section-sub">Synchronisé avec les demandes de rendez-vous du site — en attente, confirmées et annulées.</div>' +
+    '<div class="admin-section-sub">Glissez un rendez-vous par la poignée ⠿ vers une autre date, ou ouvrez-le et choisissez « Déplacer ».</div>' +
     '<div class="admin-panel">' +
       '<div class="cal-header">' +
         '<button type="button" class="btn btn-line btn-sm" data-action="cal-prev">← Précédent</button>' +
@@ -1382,7 +1296,8 @@ function renderClientDetail(id){
       '<td>' + escapeHtml(fmtFr(a.date)) + '<br><span class="muted">' + escapeHtml(a.creneau || '') + '</span></td>' +
       '<td>' + escapeHtml(vehicule) + '</td>' +
       '<td>' + escapeHtml((a.services || []).join(', ')) + '</td>' +
-      '<td><button class="btn btn-line btn-sm" data-action="open-appt" data-id="'+a.id+'">' + attendanceLabel(a) + '</button></td>' +
+      '<td><button class="btn btn-line btn-sm" data-action="open-appt" data-id="'+a.id+'">' + attendanceLabel(a) + '</button>' +
+        (a.portalVisible===false && can('portal') ? '<br><button class="book-link" data-action="verify-rdv" data-id="'+a.id+'">Masqué côté client · Vérifier</button>' : '') + '</td>' +
       (showLink ? '<td><button type="button" class="btn btn-fill" data-action="link-appt" data-id="' + a.id + '" data-did="' + c.id + '">Rattacher à ce client</button></td>' : '') +
     '</tr>';
   }
@@ -1442,13 +1357,16 @@ function renderClientDetail(id){
         tagsHtml + missedHint(c.id) +
       '</div>' +
       '<div class="row-actions">' +
+        (can('portal') ? '<button type="button" class="btn btn-fill" data-action="portal" data-id="'+c.id+'">Espace client</button>' : '') +
         '<button type="button" class="btn btn-line" data-action="edit-client" data-id="' + c.id + '">Modifier</button>' +
         '<button type="button" class="btn btn-line" data-action="delete-client" data-id="' + c.id + '">Supprimer</button>' +
       '</div>' +
     '</div>' +
 
+    clientTabs(c, linkedAppts.length) +
+    '<section class="client-pane" id="pane-overview" data-pane="overview" hidden>' +
     duplicatePanel(c) + mileagePanel(c) +
-    '<div class="admin-grid">' +
+    '<div class="admin-grid client-numbers">' +
       '<div class="stat-card" data-panel="billing"><div class="label">Total impayé</div><div class="value' + (totalUnpaid > 0 ? ' warn' : ' ok') + '">' + eur(totalUnpaid) + '</div></div>' +
       '<div class="stat-card"><div class="label">Véhicules</div><div class="value">' + c.vehicules.length + '</div></div>' +
       '<div class="stat-card" data-panel="agenda"><div class="label">Rendez-vous liés</div><div class="value">' + linkedAppts.length + '</div></div>' +
@@ -1456,9 +1374,22 @@ function renderClientDetail(id){
 
     '<div class="admin-panel" data-panel="billing">' +
       '<div class="admin-panel-head"><h3>Fidélité</h3></div>' +
-      '<p class="hint" style="margin-bottom:14px;">' + paidCount + ' facture(s) payée(s) au total — une remise fidélité tous les ' + FIDELITY_THRESHOLD + ' entretiens.</p>' +
+      '<p class="hint" style="margin-bottom:14px;">' + paidCount + (paidCount>1?' factures payées':' facture payée') + ' · 1 point par facture · Objectif de ' + FIDELITY_THRESHOLD + (FIDELITY_THRESHOLD===1?' point':' points') + '</p>' +
       '<div class="fidelity-track"><div class="fidelity-fill" style="width:' + fidelityPct + '%;"></div></div>' +
-      '<p class="hint" style="margin-top:10px; margin-bottom:0;">' + (fidelityReady ? '🎉 Ce client a mérité : ' + escapeHtml(fidelitySettings.reward) + ' !' : 'Encore ' + fidelityRemaining + ' entretien(s) avant : ' + escapeHtml(fidelitySettings.reward) + '.') + '</p>' +
+      '<p class="hint" style="margin-top:10px; margin-bottom:0;">' + (fidelityReady ? 'Objectif atteint' : 'Encore ' + fidelityRemaining + (fidelityRemaining>1?' points':' point')) + ' · ' + escapeHtml(fidelitySettings.reward) + '</p>' +
+    '</div>' +
+
+    '<div class="admin-panel">' +
+      '<div class="admin-panel-head"><h3>Notes</h3></div>' +
+      '<textarea id="clientNotes" style="min-height:80px;" placeholder="Notes internes sur ce client…">' + escapeHtml(c.notes || '') + '</textarea>' +
+      '<div style="margin-top:12px;"><button type="button" class="btn btn-line" data-action="save-notes" data-id="' + c.id + '">Enregistrer les notes</button></div>' +
+    '</div>' +
+
+    '</section>' +
+    '<section class="client-pane" id="pane-vehicles" data-pane="vehicles" hidden>' +
+    '<div class="admin-panel">' +
+      '<div class="admin-panel-head"><h3>Véhicules</h3><button type="button" class="btn btn-line" data-action="add-vehicle" data-id="' + c.id + '">+ Ajouter</button></div>' +
+      vehTable +
     '</div>' +
 
     (deferredItems.length
@@ -1472,6 +1403,8 @@ function renderClientDetail(id){
         '</div>'
       : '') +
 
+    '</section>' +
+    '<section class="client-pane" id="pane-history" data-pane="history" hidden>' +
     '<div class="admin-panel">' +
       '<div class="admin-panel-head"><h3>Historique d\'activité</h3></div>' +
       timelineHtml +
@@ -1479,27 +1412,23 @@ function renderClientDetail(id){
 
     commLogHtml(c.communications,c.npsResponses) +
 
-    '<div class="admin-panel">' +
-      '<div class="admin-panel-head"><h3>Véhicules</h3><button type="button" class="btn btn-line" data-action="add-vehicle" data-id="' + c.id + '">+ Ajouter</button></div>' +
-      vehTable +
-    '</div>' +
-
-    '<div class="admin-panel">' +
-      '<div class="admin-panel-head"><h3>Notes</h3></div>' +
-      '<textarea id="clientNotes" style="min-height:80px;" placeholder="Notes internes sur ce client…">' + escapeHtml(c.notes || '') + '</textarea>' +
-      '<div style="margin-top:12px;"><button type="button" class="btn btn-line" data-action="save-notes" data-id="' + c.id + '">Enregistrer les notes</button></div>' +
-    '</div>' +
-
+    '</section>' +
+    '<section class="client-pane" id="pane-quotes" data-pane="quotes" hidden>' +
     '<div class="admin-panel" data-panel="billing">' +
       '<div class="admin-panel-head"><h3>Devis</h3><button type="button" class="btn btn-fill" data-action="add-devis" data-id="' + c.id + '">+ Nouveau devis</button></div>' +
       docRows(c.quotes, 'quote') +
     '</div>' +
 
+    '</section>' +
+    '<section class="client-pane" id="pane-invoices" data-pane="invoices" hidden>' +
     '<div class="admin-panel" data-panel="billing">' +
       '<div class="admin-panel-head"><h3>Factures</h3><button type="button" class="btn btn-fill" data-action="add-facture" data-id="' + c.id + '">+ Nouvelle facture</button></div>' +
       docRows(c.invoices, 'invoice') +
     '</div>' +
 
+    '</section>' +
+    '<section class="client-pane" id="pane-appointments" data-pane="appointments" hidden>' +
+    '<div class="row-actions record-rdv"><button type="button" class="btn btn-fill btn-sm" data-action="record-rdv" data-id="'+c.id+'">+ Nouveau rendez-vous</button></div>' +
     (linkedAppts.length || possibleAppts.length
       ? '<div class="admin-panel">' +
           '<div class="admin-panel-head"><h3>Rendez-vous</h3></div>' +
@@ -1511,7 +1440,8 @@ function renderClientDetail(id){
               '<div style="overflow-x:auto;"><table class="admin-table"><thead><tr><th>Créneau souhaité</th><th>Véhicule</th><th>Intervention(s)</th><th>Statut</th><th></th></tr></thead><tbody>' + possibleAppts.map(function(a){ return apptRow(a, true); }).join('') + '</tbody></table></div>'
             : '') +
         '</div>'
-      : '');
+      :'<div class="admin-empty">Aucun rendez-vous lié à cette fiche.</div>') +
+    '</section>';
 }
 
 /* ---------- render: reports ---------- */
@@ -1744,9 +1674,10 @@ function renderAdmin(){
   var el = document.getElementById('adminApp');
   if(!el || el.hidden) return;
   if(!allowedTab(adminState.tab)) adminState.tab='dashboard';
+  if(adminState.tab!=='client') adminState.record=null;
 
   if(adminState.tab === 'atelier'){
-    el.innerHTML = renderAtelier();
+    el.innerHTML = renderAtelier()+quickButton();
     return;
   }
 
@@ -1792,9 +1723,11 @@ function renderAdmin(){
         '<button type="button" class="btn btn-line btn-sm" data-action="logout">Déconnexion</button>' +
       '</div></details>' +
     '</div></div>' +
-    '<div class="admin-shell">' + content + '</div>';
+    '<div class="admin-shell">' + content + '</div>' + quickButton();
 
   restrictButtons(el);
+  if(adminState.tab==='client') selectClientPane(adminState.record?.key);
+  if(adminState.tab==='agenda') bindAgendaMove(el.querySelector('.cal-scroll'));
   var activeTab = el.querySelector('.admin-tab.active');
   if(activeTab && activeTab.parentElement.scrollWidth > activeTab.parentElement.clientWidth){
     activeTab.parentElement.scrollLeft = activeTab.offsetLeft - activeTab.parentElement.offsetLeft - 16;
@@ -1822,7 +1755,7 @@ document.getElementById('adminApp').addEventListener('click', function(e){
   var id = target.getAttribute('data-id');
   var did = target.getAttribute('data-did');
 
-  if(reviewAction(action,target) || workshopAction(action, target)) return;
+  if(workspaceAction(action,target) || reviewAction(action,target) || workshopAction(action, target)) return;
   if(action === 'tab'){
     adminState.tab = target.getAttribute('data-tab');
     adminState.clientId = null;

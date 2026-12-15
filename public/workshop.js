@@ -15,6 +15,7 @@ function jumpTo(tab, clientId, anchor) {
   closeModal();
   adminState.tab = tab;
   adminState.clientId = clientId || null;
+  if(tab==='client') adminState.record={id:clientId,key:anchor?.startsWith('invoice-')?'invoices':'overview'};
   renderAdmin();
   if(!anchor) { window.scrollTo(0,0); return; }
   const el = document.getElementById(anchor);
