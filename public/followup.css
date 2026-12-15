@@ -15,6 +15,31 @@
 .review-panel summary span{font:700 .82rem var(--font-mono);color:var(--lime);padding:3px 8px;background:#dafa0010;border-radius:4px}
 .review-panel .hint,.permissions .hint,#pairForm .hint{font-size:.84rem;margin:10px 0 15px;line-height:1.6}
 .review-rows{max-height:46vh;overflow:auto}
+.review-panel.client-journal{padding:0 16px}
+.client-journal summary{gap:9px;min-height:48px;padding:10px 0}
+.client-journal summary b{font-weight:600;line-height:1.2}
+.client-journal summary .journal-prefix{font:inherit;color:inherit;padding:0;background:none}
+.client-journal ul{list-style:none;padding:0;margin:0 0 8px;max-height:min(42vh,330px);overflow:auto;scrollbar-color:#55575d transparent;scrollbar-width:thin}
+.client-journal li{
+  display:grid;align-items:center;gap:3px 14px;padding:9px 4px 9px 0;border-top:1px solid var(--line);
+  grid-template-columns:auto .9fr 1.1fr 116px;grid-template-areas:"date title text badge" ". . note note";
+  font-size:.84rem;line-height:1.4;overflow-wrap:anywhere
+}
+.client-journal time{grid-area:date;font:400 .74rem var(--font-mono);white-space:nowrap;color:var(--steel)}
+.client-journal strong{grid-area:title;font-weight:600}
+.client-journal .journal-text{grid-area:text;color:var(--steel)}
+.client-journal .chip-status{grid-area:badge;justify-self:end;font-size:.64rem;letter-spacing:.02em;padding:3px 8px}
+.client-journal small{grid-area:note;justify-self:end;color:var(--steel);font-size:.77rem}
+@media(max-width:780px){
+  .review-panel.client-journal{padding:0 12px}
+  .client-journal summary{font-size:.92rem}
+  .client-journal li{grid-template-columns:1fr auto;grid-template-areas:"date badge" "title title" "text text" "note note";gap:2px 6px}
+  .client-journal .journal-text{font-size:.8rem}
+  .client-journal small{justify-self:start}
+}
+@media(max-width:440px){
+  .client-journal summary .journal-prefix{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
 .review-row,.suggestions button{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:14px 0;border-top:1px solid var(--line);font-size:.9rem;overflow-wrap:anywhere}
 .review-row{flex-wrap:wrap}
 .review-row>div{min-width:0}

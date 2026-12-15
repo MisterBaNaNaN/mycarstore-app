@@ -997,23 +997,37 @@ var COMM_KIND_LABEL = {confirme:'Confirmation RDV', annule:'Annulation RDV', en_
 var COMM_CHANNEL_LABEL = {email:'E-mail', sms:'SMS'};
 var COMM_DETAIL_LABEL = {not_configured:'service non configuré', no_recipient:'pas de coordonnée valide', send_failed:"échec de l'envoi", exception:'erreur technique'};
 
-function commLogHtml(list){
-  if(!list || !list.length) return '<div class="admin-empty">Aucune communication envoyée pour le moment.</div>';
-  var rows = list.map(function(c){
-    var statusHtml = c.status === 'sent'
-      ? '<span class="chip-status tone-paid"><span class="dot"></span>Envoyé</span>'
-      : c.status === 'failed'
-        ? '<span class="chip-status tone-overdue"><span class="dot"></span>Échec' + (COMM_DETAIL_LABEL[c.detail] ? ' — ' + COMM_DETAIL_LABEL[c.detail] : '') + '</span>'
-        : '<span class="chip-status tone-sent"><span class="dot"></span>Non envoyé' + (COMM_DETAIL_LABEL[c.detail] ? ' — ' + COMM_DETAIL_LABEL[c.detail] : '') + '</span>';
-    return '<tr>' +
-      '<td class="muted">' + escapeHtml(fmtFrDateTime(c.createdAt)) + '</td>' +
-      '<td>' + escapeHtml(COMM_CHANNEL_LABEL[c.channel] || c.channel) + '</td>' +
-      '<td>' + escapeHtml(COMM_KIND_LABEL[c.kind] || c.kind) + '</td>' +
-      '<td class="muted">' + escapeHtml(c.recipient || '—') + '</td>' +
-      '<td>' + statusHtml + '</td>' +
-    '</tr>';
+const journalDate = new Intl.DateTimeFormat('fr-FR', {
+  day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit'
+});
+
+function commLogHtml(messages=[], replies=[]){
+  const entries = [...messages,...replies].sort((a,b)=>b.createdAt.localeCompare(a.createdAt));
+  if(!entries.length) return '';
+  const rows = entries.map(c=>{
+    const reply = 'rawMessage' in c;
+    const sent = c.status==='sent', failed = c.status==='failed';
+    const title = reply ? 'Réponse au sondage de satisfaction'
+      : (COMM_CHANNEL_LABEL[c.channel] || c.channel)+' · '+(COMM_KIND_LABEL[c.kind] || c.kind);
+    const badge = reply ? (c.score ? c.score+' / 5' : 'Non reconnue')
+      : sent ? 'Envoyé' : failed ? 'Échec' : 'Non envoyé';
+    const tone = reply ? (c.score && c.score<=2 ? 'overdue' : c.score>=4 ? 'paid' : 'sent')
+      : sent ? 'paid' : failed ? 'overdue' : 'sent';
+    const note = reply ? (!c.signatureVerified && 'Ancienne réponse · origine non vérifiable')
+      : !sent && COMM_DETAIL_LABEL[c.detail];
+    const date = new Date(c.createdAt);
+    return `<li>
+      <time>${Number.isFinite(date.getTime()) ? journalDate.format(date) : '—'}</time>
+      <strong>${escapeHtml(title)}</strong>
+      <span class="journal-text">${escapeHtml(reply ? c.rawMessage : c.recipient || '—')}</span>
+      <span class="chip-status tone-${tone}"><span class="dot"></span>${escapeHtml(badge)}</span>
+      ${note ? `<small>${escapeHtml(note)}</small>` : ''}
+    </li>`;
   }).join('');
-  return '<div style="overflow-x:auto;"><table class="admin-table"><thead><tr><th>Date</th><th>Canal</th><th>Type</th><th>Destinataire</th><th>Statut</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  return `<details class="review-panel client-journal" data-panel="journal">
+    <summary><b><span class="journal-prefix">Journal des </span>communications</b><span>${entries.length}</span></summary>
+    <ul tabindex="0" aria-label="Communications et réponses, les plus récentes en premier">${rows}</ul>
+  </details>`;
 }
 
 function alertRows(alerts){
@@ -1463,23 +1477,7 @@ function renderClientDetail(id){
       timelineHtml +
     '</div>' +
 
-    '<div class="admin-panel" data-panel="journal">' +
-      '<div class="admin-panel-head"><h3>Journal des communications</h3></div>' +
-      commLogHtml(c.communications) +
-      (c.npsResponses && c.npsResponses.length
-        ? '<div style="margin-top:20px; padding-top:18px; border-top:1px solid var(--line);">' +
-            '<h4 style="font-size:0.85rem; text-transform:uppercase; letter-spacing:0.04em; margin-bottom:12px; color:var(--steel);">Réponses au sondage de satisfaction</h4>' +
-            '<div style="overflow-x:auto;"><table class="admin-table"><thead><tr><th>Date</th><th>Note</th><th>Message</th></tr></thead><tbody>' +
-              c.npsResponses.map(function(n){
-                return '<tr><td class="muted">' + escapeHtml(fmtFrDateTime(n.createdAt)) + '</td>' +
-                  '<td>' + (n.score ? '<span class="chip-status ' + (n.score <= 2 ? 'tone-overdue' : n.score >= 4 ? 'tone-paid' : 'tone-sent') + '"><span class="dot"></span>' + n.score + ' / 5</span>' : '<span class="muted">Non reconnue</span>') + '</td>' +
-                  '<td class="muted">' + escapeHtml(n.rawMessage) +
-                    (n.signatureVerified ? '' : '<br><small>Ancienne réponse · origine non vérifiable</small>') + '</td></tr>';
-              }).join('') +
-            '</tbody></table></div>' +
-          '</div>'
-        : '') +
-    '</div>' +
+    commLogHtml(c.communications,c.npsResponses) +
 
     '<div class="admin-panel">' +
       '<div class="admin-panel-head"><h3>Véhicules</h3><button type="button" class="btn btn-line" data-action="add-vehicle" data-id="' + c.id + '">+ Ajouter</button></div>' +
