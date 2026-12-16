@@ -103,6 +103,27 @@ async function managePortal(c) {
     if (data.token) {
       const field=box.querySelector('input');
       field.value=location.origin+'/client#'+data.token;
+      if (typeof qrcode==='function') {
+        const code=qrcode(0,'M');
+        code.addData(field.value);
+        code.make();
+        const size=code.getModuleCount();
+        const canvas=document.createElement('canvas');
+        canvas.width=canvas.height=(size+8)*8;
+        canvas.setAttribute('role','img');
+        canvas.setAttribute('aria-label','QR code personnel d’activation');
+        const ctx=canvas.getContext('2d');
+        ctx.fillStyle='white';
+        ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.fillStyle='black';
+        for(let y=0;y<size;y++) for(let x=0;x<size;x++) {
+          if(code.isDark(y,x)) ctx.fillRect((x+4)*8,(y+4)*8,8,8);
+        }
+        const qr=document.createElement('div');
+        qr.className='portal-qr';
+        qr.append(canvas,'À scanner par le client pour activer son espace.');
+        box.querySelector('.portal-owner').after(qr);
+      }
       box.querySelector('[data-copy]').onclick=async e=>{
         try { await navigator.clipboard.writeText(field.value); e.target.textContent='Lien copié'; }
         catch {field.focus();field.select();notice('Lien sélectionné. Copiez-le depuis le champ.','ok');}

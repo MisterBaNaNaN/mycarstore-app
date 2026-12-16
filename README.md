@@ -105,14 +105,25 @@ Le compte le plus ancien encore présent, identifié par le plus petit numéro, 
 ## Espace client
 
 1. Dans **Clients**, ouvrez une fiche et vérifiez que les coordonnées, le véhicule et les documents appartiennent à cette personne.
-2. Cliquez sur **Espace client → Créer une invitation**. Copiez le lien et remettez-le personnellement au client après avoir vérifié son identité. Le lien donne accès à son dossier. Il est à usage unique et valable 24 h. Le garage choisit comment le transmettre.
+2. Cliquez sur **Espace client → Créer une invitation**. Après vérification de son identité, montrez le QR code au client ou copiez son lien personnel. Les deux ouvrent la même invitation, valable 24 h et utilisable une seule fois. Le code est créé dans le navigateur sans prestataire externe. Une fois la fenêtre fermée, il faut remplacer l’invitation pour obtenir un nouveau code.
 3. Le client ouvre le lien et crée son mot de passe de 10 caractères minimum. Il conserve son identifiant MCS affiché après activation pour se reconnecter sur **/client**. Il peut consulter ses rendez-vous et sa fidélité, et imprimer ou enregistrer ses devis et factures en PDF. Une facture payée rapporte un point selon le seuil configuré à l’atelier.
 
 Le compte principal peut déléguer la gestion des invitations dans **Comptes → Permissions → Espace client**. Ce droit nécessite l’agenda, les fiches et la facturation. Si un mot de passe est perdu, le garage peut réinitialiser l’accès et remettre une nouvelle invitation. La réinitialisation et la révocation coupent les anciennes sessions. Une fusion désactive les deux comptes clients. Créez une invitation pour la fiche réunie.
 
 Un rendez-vous rattaché uniquement par nom reste masqué si les coordonnées diffèrent. Dans l’onglet **RDV** de la fiche, le garage peut vérifier le rattachement et autoriser l’affichage après contrôle. Les notes internes, communications, pointages et autres dossiers ne sont pas inclus dans l’espace client.
 
+## Personnaliser le site
+
+L’onglet **Site** est accessible aux comptes ayant le droit **Réglages**. Modifiez la semaine type, les prestations, les tarifs, les textes et la galerie. **Aperçu** ouvre une vue statique privée. **Publier** applique toutes les modifications ensemble. Les brouillons restent dans la page jusqu’à sa fermeture. Si quelqu’un a publié entre-temps, la nouvelle version est protégée et il faut recharger la page.
+
+Les horaires déterminent les créneaux proposés, le compteur de disponibilités sur sept jours et l’indication d’ouverture selon l’heure de Paris. Les vacances et fermetures exceptionnelles restent prioritaires. Un changement d’horaires ne déplace aucun rendez-vous existant. Vérifiez l’agenda en cas de réduction des horaires.
+
+Les prestations sont proposées dans le formulaire public et dans l’agenda. Les anciens rendez-vous conservent leurs libellés. Un tarif ou une description fait apparaître la grille de prix sur le site. Les montants sont indépendants des devis et factures. La galerie accepte six photos. Les photos publiées sont converties en WebP et conservées dans la base SQLite avec le contenu du site.
+
 ## Utiliser l’atelier
+
+- **Créneaux conseillés** privilégie les trous entre deux réservations, puis les créneaux adjacents et les extrémités des plages d’ouverture. Les autres créneaux restent disponibles. Une suggestion ne réserve aucune place.
+- **Factures** propose une échéance modifiable à 30 jours de la date d’émission pour une nouvelle facture. Si la date reste vide, seul l’âge est indiqué au garage. Dès le lendemain de l’échéance, le tableau de bord, les rapports et la fiche client indiquent le retard en jours. Le règlement retire l’alerte. L’échéance figure aussi dans le PDF et l’espace client. Aucune relance n’est envoyée par ce suivi.
 
 - **Fiche client** regroupe l’aperçu avec notes et fidélité, les véhicules, les rendez-vous, les devis, les factures et l’historique. Les onglets dépendent des droits de l’employé.
 - **Agenda** permet de glisser un rendez-vous en attente ou confirmé vers une date, puis de valider l’horaire. Sur téléphone, faites glisser la poignée. Le bouton **Déplacer** permet aussi de sélectionner un autre mois. Un rendez-vous annulé ou déjà pointé ne peut pas être déplacé par ce raccourci. Le serveur vérifie à nouveau la disponibilité avant d’enregistrer le déplacement. Le statut est conservé et le client ne reçoit aucun message automatique.

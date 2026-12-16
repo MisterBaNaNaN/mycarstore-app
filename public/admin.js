@@ -99,7 +99,7 @@ function pollForUpdates(){
     notifyBaseline.initialized = true;
 
     var modalOpen = !!document.getElementById('modalOverlay');
-    if(!modalOpen && !document.querySelector('.admin-tools[open],.review-panel[open],.cal-dragging') && adminState.tab !== 'client' && !document.activeElement?.matches('input,textarea,select')){
+    if(!modalOpen && !document.querySelector('.admin-tools[open],.review-panel[open],.cal-dragging') && adminState.tab !== 'client' && (adminState.tab !== 'website' || !can('settings')) && !document.activeElement?.matches('input,textarea,select')){
       renderAdmin();
     }
   }).catch(function(){});
@@ -116,7 +116,7 @@ function notificationButtonHtml(){
 function loadReports(){
   return api('GET', '/api/admin/reports').then(function(data){
     REPORTS = data;
-    renderAdmin();
+    if(adminState.tab==='reports') renderAdmin();
   }).catch(function(err){
     if(err && err.message === 'unauthenticated') return;
     notice('Impossible de charger les rapports.', 'warn');
@@ -390,7 +390,8 @@ function openDocForm(clientId, kind, entry){
       '<div class="doc-grand-total" id="docSubtotalRow" style="border-top:none; padding-top:0; margin-top:0; display:none;">Sous-total <strong id="docSubtotal">0,00 €</strong></div>' +
       '<div class="doc-grand-total" id="docDiscountRow" style="border-top:none; padding-top:0; margin-top:0; display:none; color:var(--warn);">Remise <strong id="docDiscountAmount">-0,00 €</strong></div>' +
       '<div class="doc-grand-total">Total <strong id="docGrandTotal">0,00 €</strong></div>' +
-      '<div class="field" style="margin:18px 0 20px;"><label>Date</label><input type="date" name="date" value="' + (isEdit ? entry.date : todayStr()) + '"></div>' +
+      '<div class="field-grid two" style="margin:18px 0 20px;"><div class="field"><label>Date d’émission</label><input type="date" required name="date" value="' + escapeHtml(isEdit ? entry.date : STATE.today) + '"></div>' +
+      (kind==='invoice'?'<div class="field"><label for="invoiceDue">Échéance de paiement</label><input type="date" id="invoiceDue" name="dueDate"><small class="hint">Modifiable · laisser vide si inconnue</small></div>':'')+'</div>' +
       '<div class="modal-actions">' +
         '<button type="button" class="btn btn-line" data-close>Annuler</button>' +
         '<button type="submit" class="btn btn-fill">' + (isEdit ? 'Enregistrer' : 'Créer') + '</button>' +
@@ -399,6 +400,7 @@ function openDocForm(clientId, kind, entry){
   );
 
   var form = document.getElementById('docForm');
+  if(kind==='invoice') setupDeadline(form,entry);
   var itemsWrap = document.getElementById('docItems');
   var grandTotalEl = document.getElementById('docGrandTotal');
   var subtotalRow = document.getElementById('docSubtotalRow');
@@ -544,6 +546,7 @@ function openDocForm(clientId, kind, entry){
     var payload = {
       vehiculeId: form.vehiculeId.value || null,
       vehiculeKm: form.vehiculeId.value ? vehKmInput.value.trim() : '',
+      dueDate: kind==='invoice' ? form.dueDate.value : undefined,
       date: form.date.value || todayStr(),
       items: items,
       discountType: discountTypeSelect.value || null,
@@ -786,8 +789,8 @@ function openApptDetail(apptId){
 
 function openApptForm(existing, queued, client){
   var isEdit = !!existing;
-  var serviceOptions = ['Entretien / révision','Diagnostic panne','Pneumatiques','Pièces & accessoires','Multimédia / LED','Contre-visite','Autre'];
   var selected = isEdit ? (existing.services || []) : [];
+  var serviceOptions = [...new Set([...(STATE.services || []),...selected])];
 
   openModal(
     '<h3>' + (queued ? 'Ajouter à la liste d’attente' : isEdit ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous') + '</h3>' +
@@ -844,6 +847,7 @@ function openApptForm(existing, queued, client){
     }
   }
   if(queued) setupQueueForm(form);
+  else bindSlotHints(form,existing);
   form.querySelector('[data-close]').onclick = closeModal;
 
   var overlapWarning = document.getElementById('apptOverlapWarning');
@@ -1011,6 +1015,7 @@ function renderDashboard(){
       '<div class="stat-card" data-panel="clients"><div class="label">Clients enregistrés</div><div class="value">' + STATE.clients.length + '</div></div>' +
       '<div class="stat-card" data-panel="billing"><div class="label">Total impayé</div><div class="value' + (totalUnpaid > 0 ? ' warn' : ' ok') + '">' + eur(totalUnpaid) + '</div></div>' +
     '</div>' +
+    overduePanel() +
     '<div class="admin-panel" id="garageStatus" data-panel="settings">' +
       '<div class="admin-panel-head"><h3>Statut de l\'atelier</h3></div>' +
       '<div class="status-options">' + statusCards + '</div>' +
@@ -1325,7 +1330,7 @@ function renderClientDetail(id){
         return '<tr id="' + kind + '-' + entry.id + '">' +
           '<td><strong>' + (kind === 'quote' ? 'DEVIS-' : 'FACT-') + entry.id + '</strong><br>' + escapeHtml(itemsText) + '</td>' +
           '<td class="muted">' + (veh ? escapeHtml([veh.marque, veh.modele].filter(Boolean).join(' ')) : '—') + '</td>' +
-          '<td class="muted">' + escapeHtml(fmtFr(entry.date)) + '</td>' +
+          '<td class="muted">' + escapeHtml(fmtFr(entry.date)) + (kind==='invoice'?deadlineHtml(entry):'') + '</td>' +
           '<td>' + eur(total) + (hasDiscount ? '<br><span class="muted" style="font-size:0.72rem;">' + escapeHtml(discountLabel(entry)) + '</span>' : '') + '</td>' +
           '<td><span class="chip-status ' + tone + '"><span class="dot"></span>' + escapeHtml(entry.statut) + '</span></td>' +
           '<td><div class="row-actions">' +
@@ -1483,8 +1488,8 @@ function renderReports(){
 
   var unpaidRows = r.unpaidInvoices.length
     ? r.unpaidInvoices.map(function(inv){
-        return '<tr><td>' + escapeHtml(inv.clientNom) + '</td><td>' + escapeHtml(fmtFr(inv.date)) + '</td><td>' + eur(inv.total) + '</td>' +
-          '<td><button type="button" class="btn btn-line" data-action="open-client" data-id="' + inv.clientId + '">Voir la fiche</button></td></tr>';
+        return '<tr><td>' + escapeHtml(inv.clientNom) + '<br>FACT-'+inv.id+'</td><td>' + escapeHtml(fmtFr(inv.date)) + deadlineHtml(inv)+'</td><td>' + eur(inv.total) + '</td>' +
+          '<td><button type="button" class="btn btn-line" data-action="see-invoice" data-id="' + inv.clientId + '" data-did="'+inv.id+'">Voir la facture</button></td></tr>';
       }).join('')
     : '<tr><td colspan="4" class="admin-empty">Aucune facture impayée.</td></tr>';
 
@@ -1674,6 +1679,7 @@ function renderAdmin(){
   var el = document.getElementById('adminApp');
   if(!el || el.hidden) return;
   if(!allowedTab(adminState.tab)) adminState.tab='dashboard';
+  if(adminState.tab==='website' && el.querySelector('#siteEditor')) return;
   if(adminState.tab!=='client') adminState.record=null;
 
   if(adminState.tab === 'atelier'){
@@ -1698,6 +1704,7 @@ function renderAdmin(){
   else if(adminState.tab === 'client') content = renderClientDetail(adminState.clientId);
   else if(adminState.tab === 'reports') content = renderReports();
   else if(adminState.tab === 'testimonials') content = renderTestimonials();
+  else if(adminState.tab === 'website') content='<div id="siteEditor" class="site-editor"></div>';
   else if(adminState.tab === 'accounts') content = renderAccounts();
   else content = renderDashboard();
 
@@ -1713,6 +1720,7 @@ function renderAdmin(){
         tabBtn('clients', 'Clients') +
         tabBtn('reports', 'Rapports') +
         tabBtn('testimonials', 'Avis' + (attentionTestimonials ? ' · ' + attentionTestimonials : '')) +
+        tabBtn('website', 'Site') +
         tabBtn('accounts', 'Comptes') +
       '</div>' +
       '<details class="admin-tools"><summary>Menu</summary><div class="row-actions">' +
@@ -1726,6 +1734,7 @@ function renderAdmin(){
     '<div class="admin-shell">' + content + '</div>' + quickButton();
 
   restrictButtons(el);
+  if(adminState.tab==='website') mountWebsite(el.querySelector('#siteEditor'));
   if(adminState.tab==='client') selectClientPane(adminState.record?.key);
   if(adminState.tab==='agenda') bindAgendaMove(el.querySelector('.cal-scroll'));
   var activeTab = el.querySelector('.admin-tab.active');
@@ -1755,6 +1764,8 @@ document.getElementById('adminApp').addEventListener('click', function(e){
   var id = target.getAttribute('data-id');
   var did = target.getAttribute('data-did');
 
+  if((action==='tab' || action==='logout') && !leaveEditor()) return;
+  if(action==='see-invoice') return jumpTo('client',Number(id),'invoice-'+did);
   if(workspaceAction(action,target) || reviewAction(action,target) || workshopAction(action, target)) return;
   if(action === 'tab'){
     adminState.tab = target.getAttribute('data-tab');

@@ -16,6 +16,9 @@
   },
   "dependencies": {
     "express": "^4.19.2",
+    "linkedom": "^0.18.12",
+    "qrcode-generator": "^2.0.4",
+    "sharp": "^0.34.5",
     "twilio": "^6.4.0"
   }
 }

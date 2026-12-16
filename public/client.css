@@ -20,6 +20,7 @@ body{min-height:100vh;display:flex;flex-direction:column;background:radial-gradi
 .portal-card h2{font-size:1.65rem;margin:14px 0 20px}
 .portal-card p,.portal-card small,.portal-help{font-size:.91rem;color:#babcc2;line-height:1.55;margin:5px 0}
 .portal-card small{display:block;font-size:.81rem}
+.portal-card .late{color:var(--warn)}
 #portalLogin label{display:block;margin:20px 0 8px;font-size:.88rem;color:var(--paper)}
 #portalLogin input{display:block;width:100%;margin-top:8px;font-size:1rem}
 #portalLogin button{width:100%;justify-content:space-between;margin:16px 0;border-radius:6px}

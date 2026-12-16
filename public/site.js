@@ -22,62 +22,19 @@ nav.querySelectorAll('a').forEach(function(a){
 });
 
 var days = ['row-dim','row-lun','row-mar','row-mer','row-jeu','row-ven','row-sam'];
-document.querySelectorAll('.hours-table tr').forEach(function(tr){ tr.classList.remove('today'); });
-var todayRow = document.getElementById(days[new Date().getDay()]);
-if(todayRow && !todayRow.classList.contains('closed')){ todayRow.classList.add('today'); }
-
-/* ---------- live open/closed status ---------- */
-function pad2(n){ return n < 10 ? '0' + n : '' + n; }
-function todayStr(){
-  var d = new Date();
-  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
-}
-function fmtFr(dateStr){
-  if(!dateStr) return '—';
-  return new Date(dateStr + 'T00:00:00').toLocaleDateString('fr-FR', {day:'numeric', month:'long', year:'numeric'});
-}
-
-var dayNames = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
-function hoursForDay(dow){
-  if(dow >= 1 && dow <= 5) return {start:9, end:18.5};
-  if(dow === 6) return {start:9, end:14};
-  return null;
-}
-function computeOpenStatus(siteStatus){
-  var st = siteStatus || {mode:'open'};
-  var today = todayStr();
-
-  if(st.mode === 'vacation' && st.vacationUntil && today <= st.vacationUntil){
-    var untilFmt = fmtFr(st.vacationUntil);
-    return {open:false, override:true, text:'Fermeture exceptionnelle — retour le ' + untilFmt, bannerText:'Fermeture exceptionnelle : l\'atelier est fermé jusqu\'au ' + untilFmt + '.'};
-  }
-  if(st.mode === 'closed_today' && st.closedTodayDate === today){
-    return {open:false, override:true, text:"Fermé aujourd'hui", bannerText:"Fermé aujourd'hui — réouverture demain aux horaires habituels."};
-  }
-
-  var now = new Date();
-  var dow = now.getDay();
-  var hourFloat = now.getHours() + now.getMinutes() / 60;
-  var todayHours = hoursForDay(dow);
-
-  if(todayHours && hourFloat >= todayHours.start && hourFloat < todayHours.end){
-    return {open:true, text:'Ouvert actuellement'};
-  }
-  if(todayHours && hourFloat < todayHours.start){
-    return {open:false, text:"Ouvre aujourd'hui à 9h"};
-  }
-  for(var i = 1; i <= 7; i++){
-    var nd = (dow + i) % 7;
-    if(hoursForDay(nd)){
-      var label = i === 1 ? 'demain' : dayNames[nd];
-      return {open:false, text:'Fermé — ouvre ' + label + ' à 9h'};
-    }
-  }
-  return {open:false, text:'Fermé'};
-}
-
 function renderOpenStatus(siteStatus){
-  var s = computeOpenStatus(siteStatus);
+  var s = siteStatus.info;
+  document.querySelectorAll('.hours-table tr').forEach(function(tr){
+    tr.classList.toggle('today',tr.id===days[siteStatus.day]);
+  });
+  document.getElementById('f-date').min=siteStatus.today;
+  var count=siteStatus.totalAvailable;
+  var badge=document.getElementById('availabilityPill');
+  badge.classList.toggle('full',!count);
+  document.getElementById('availabilityText').textContent=count ?
+    count+' créneau'+(count>1?'x':'')+' disponible'+(count>1?'s':'')+' sur les 7 prochains jours' :
+    'Aucun créneau disponible sur les 7 prochains jours';
+  badge.hidden=false;
   var pill = document.getElementById('statusPill');
   var pillText = document.getElementById('statusPillText');
   var heroText = document.getElementById('heroStatusText');
@@ -96,53 +53,10 @@ function refreshPublicStatus(){
   fetch('/api/public-status')
     .then(function(r){ return r.ok ? r.json() : null; })
     .then(function(data){ if(data) renderOpenStatus(data); })
-    .catch(function(){ renderOpenStatus({mode:'open'}); });
+    .catch(function(){ document.getElementById('availabilityPill').hidden=true; });
 }
 refreshPublicStatus();
 setInterval(refreshPublicStatus, 60000);
-
-/* ---------- compteur de disponibilité en direct ---------- */
-function computeAvailability(){
-  var pill = document.getElementById('availabilityPill');
-  var textEl = document.getElementById('availabilityText');
-  if(!pill || !textEl) return;
-
-  fetch('/api/public-status').then(function(r){ return r.ok ? r.json() : {mode:'open'}; }).catch(function(){ return {mode:'open'}; }).then(function(status){
-    var days = [];
-    for(var i = 0; i < 7; i++){
-      var d = new Date();
-      d.setDate(d.getDate() + i);
-      days.push(d);
-    }
-
-    var promises = days.map(function(day){
-      var dow = day.getDay();
-      var iso = day.getFullYear() + '-' + pad2(day.getMonth() + 1) + '-' + pad2(day.getDate());
-      var closedByStatus = (status.mode === 'vacation' && status.vacationUntil && iso <= status.vacationUntil) ||
-        (status.mode === 'closed_today' && status.closedTodayDate === iso);
-      var slots = closedByStatus ? null : slotsForDay(dow);
-      if(!slots) return 0;
-      return fetch('/api/taken-slots?date=' + encodeURIComponent(iso))
-        .then(function(r){ if(!r.ok) throw new Error(); return r.json(); })
-        .then(function(data){ return (data.available || []).length; })
-        .catch(function(){ return null; });
-    });
-
-    Promise.all(promises).then(function(counts){
-      if(counts.includes(null)){ pill.hidden = true; return; }
-      var total = counts.reduce(function(a, b){ return a + b; }, 0);
-      if(total > 0){
-        pill.classList.remove('full');
-        textEl.textContent = total + ' créneau' + (total > 1 ? 'x' : '') + ' disponible' + (total > 1 ? 's' : '') + ' cette semaine';
-      } else {
-        pill.classList.add('full');
-        textEl.textContent = 'Complet cette semaine · liste d’attente ouverte sur les créneaux réservés';
-      }
-      pill.hidden = false;
-    });
-  });
-}
-computeAvailability();
 
 /* ---------- avis clients ---------- */
 function starsHtml(note){
@@ -237,12 +151,6 @@ function escapeHtml(str){
   });
 }
 
-function slotsForDay(day){
-  if(day === 0) return null;
-  if(day === 6) return ['9h – 10h','10h – 11h','11h – 12h','12h – 13h','13h – 14h'];
-  return ['9h – 10h','10h – 11h','11h – 12h','12h – 13h','13h – 14h','14h – 15h','15h – 16h','16h – 17h','17h – 18h30'];
-}
-
 var rdvForm = document.getElementById('rdvForm');
 if(rdvForm){
   var dateInput = document.getElementById('f-date');
@@ -250,9 +158,12 @@ if(rdvForm){
   var dateHint = document.getElementById('dateHint');
   var formStatusEl = document.getElementById('formStatus');
 
-  var todayDate = new Date();
-  dateInput.min = todayDate.getFullYear() + '-' + pad2(todayDate.getMonth() + 1) + '-' + pad2(todayDate.getDate());
-
+  var slotHints=document.getElementById('slotHints');
+  creneauSelect.addEventListener('change',function(){
+    slotHints.querySelectorAll('button').forEach(function(button){
+      button.setAttribute('aria-pressed',String(creneauSelect.value===button.textContent));
+    });
+  });
   function fillSlotOptions(slots){
     creneauSelect.innerHTML = '';
     var ph = document.createElement('option');
@@ -275,7 +186,24 @@ if(rdvForm){
     var queued = waitCheck.checked;
     document.getElementById('flexLabel').textContent = queued ? 'Même horaire possible les 6 jours suivants' : 'Je suis flexible sur la date';
     submitButton.textContent = queued ? 'Rejoindre la liste d’attente' : normalLabel;
+    slotHints.replaceChildren();
+    slotHints.hidden=true;
     if(!daySlots) return;
+    if(!queued && daySlots.recommended?.length){
+      slotHints.hidden=false;
+      slotHints.append('Créneaux conseillés');
+      daySlots.recommended.forEach(function(label){
+        var button=document.createElement('button');
+        button.type='button';
+        button.textContent=label;
+        button.setAttribute('aria-pressed','false');
+        button.onclick=function(){
+          creneauSelect.value=label;
+          creneauSelect.dispatchEvent(new Event('change'));
+        };
+        slotHints.append(button);
+      });
+    }
     var list = queued ? daySlots.taken : daySlots.available;
     fillSlotOptions(list);
     if(queued && list.length === 1) creneauSelect.value = list[0];
@@ -304,29 +232,13 @@ if(rdvForm){
       ph0.textContent = "Choisir une date d'abord";
       creneauSelect.appendChild(ph0);
       dateInput.setCustomValidity('');
-      dateHint.textContent = 'Lun–ven 9h–18h30 · sam 9h–14h · fermé le dimanche.';
+      dateHint.textContent = 'Choisissez une date pour consulter les disponibilités.';
       dateHint.classList.remove('warn');
       return;
     }
 
-    var d = new Date(val + 'T00:00:00');
-    var day = d.getDay();
-    var slots = slotsForDay(day);
-
-    if(!slots){
-      dateInput.setCustomValidity('Fermé le dimanche — merci de choisir un autre jour.');
-      dateHint.textContent = 'Fermé le dimanche : choisissez un autre jour.';
-      dateHint.classList.add('warn');
-      var phClosed = document.createElement('option');
-      phClosed.value = ''; phClosed.disabled = true; phClosed.selected = true;
-      phClosed.textContent = 'Atelier fermé ce jour';
-      creneauSelect.appendChild(phClosed);
-      return;
-    }
-
-    dateInput.setCustomValidity('');
     dateHint.classList.remove('warn');
-    dateHint.textContent = (day === 6 ? 'Samedi : atelier ouvert 9h – 14h.' : 'Jour ouvré : atelier ouvert 9h – 18h30.') + ' Vérification des créneaux disponibles…';
+    dateHint.textContent = 'Vérification des créneaux disponibles…';
 
     var ph = document.createElement('option');
     ph.value = ''; ph.disabled = true; ph.selected = true;
@@ -402,7 +314,7 @@ if(rdvForm){
       return r.json();
     }).then(function(){
       rdvForm.reset();
-      computeAvailability();
+      refreshPublicStatus();
       refreshSlots();
       formStatusEl.textContent = waitlist ? 'Vous êtes sur la liste d’attente. Aucun rendez-vous réservé. L’atelier vous contactera si une place se libère.' : 'Merci ! Votre demande a bien été envoyée à l\'atelier — nous revenons vers vous rapidement.';
       formStatusEl.classList.add('show', 'ok');

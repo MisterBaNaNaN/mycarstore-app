@@ -12,6 +12,7 @@ function searchKeys(c) {
     ...c.invoices.map(i=>'fact'+i.id)].map(normalizeSearch).join(' ');
 }
 function jumpTo(tab, clientId, anchor) {
+  if (!leaveEditor()) return;
   closeModal();
   adminState.tab = tab;
   adminState.clientId = clientId || null;

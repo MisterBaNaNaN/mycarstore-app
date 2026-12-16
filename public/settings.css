@@ -1,0 +1,57 @@
+.portal-qr{display:grid;justify-items:center;gap:8px;margin:12px auto;text-align:center;color:var(--steel);font-size:.84rem}
+.portal-qr canvas{width:min(235px,100%);height:auto;image-rendering:pixelated}
+.deadline{display:block;color:var(--steel);font-size:.78rem;margin-top:5px;line-height:1.55;white-space:normal;min-width:135px}
+.deadline.late,.invoice-alert summary b,.editor-toolbar output.error{color:var(--warn)}
+.invoice-alert summary{flex-wrap:wrap}
+.invoice-alert summary small{color:var(--steel);font:500 .85rem var(--font-body)}
+.invoice-alert>div{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:12px;border-top:1px solid var(--line);padding-top:12px;font-size:.88rem;overflow-wrap:anywhere}
+.site-editor [hidden],.admin-shell:has(.site-editor) + .quick-button{display:none}
+.site-editor fieldset{margin:0;padding:0;border:0;min-width:0}
+.site-editor .admin-section-sub a{color:var(--lime)}
+.site-editor .admin-panel{margin-bottom:12px}
+.site-editor h3{font-size:1.23rem;text-transform:uppercase}
+.site-editor .hint{color:#babcc2;margin:10px 0 18px;font:.91rem/1.6 var(--font-body)}
+.editor-nav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.editor-nav button{flex:1;background:var(--surface);border:1px solid var(--line);color:var(--paper);font:700 .88rem var(--font-body);border-radius:4px;padding:12px;cursor:pointer}
+.editor-nav button[aria-pressed=true]{color:var(--lime);border-color:var(--lime);background:#dcfa000b}
+.edit-day{display:grid;grid-template-columns:145px 1fr auto;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}
+.edit-day label{display:flex;align-items:center;gap:10px;font:700 .92rem var(--font-body);color:var(--paper);cursor:pointer}
+.day-on{accent-color:var(--lime);width:18px;height:18px}
+.time-ranges{display:flex;flex-wrap:wrap;color:var(--steel);font-size:.85rem;gap:14px}
+.time-ranges .field{display:flex;flex-direction:row;align-items:center;gap:8px}
+.time-ranges input{font:500 .9rem var(--font-mono);color:var(--paper);background:var(--ink);border:1px solid var(--line);border-radius:4px;color-scheme:dark;min-width:0;padding:8px}
+.site-editor .field{min-width:0}
+.edit-item{border-top:1px solid var(--line);padding:16px 0 20px;display:grid;gap:10px}
+.service-fields{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+.edit-item label.field{font:600 .85rem var(--font-body);color:var(--steel)}
+.site-editor .btn.btn-sm{padding:10px;font-size:.72rem;cursor:pointer}
+.item-controls,.editor-toolbar>div,.preview-head{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.item-controls [data-edit=delete]{color:var(--warn)}
+.edit-item:first-child [data-edit=up],.edit-item:last-child [data-edit=down]{display:none}
+#edit-texts .review-panel{background:var(--ink);margin-bottom:8px}
+#edit-texts .field,#photoRows .item-controls{margin-top:14px}
+#photoRows .edit-item{grid-template-columns:minmax(135px,28%) 1fr;align-items:center;gap:18px}
+#photoRows img{display:block;width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:4px}
+.editor-toolbar{display:flex;position:sticky;bottom:10px;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:14px 18px;background:#1b1d20;border:1px solid #35373d;box-shadow:0 10px 30px #0007;border-radius:5px;z-index:5}
+.editor-toolbar output{color:var(--lime);font-size:.85rem;flex:1}
+.editor-toolbar output:empty{display:none}
+.editor-toolbar>div{margin-left:auto}
+.site-editor fieldset:disabled{opacity:.65}
+.modal.site-preview{width:100%;max-width:1320px;padding:10px;overflow:hidden}
+.preview-head{justify-content:space-between;margin-bottom:8px;padding:0 4px;font-size:.9rem}
+.site-preview iframe{width:100%;display:block;height:calc(86dvh - 70px);border:1px solid var(--line);background:var(--ink)}
+@media(max-width:800px){
+  .edit-day{grid-template-columns:1fr auto}
+  .time-tools{grid-area:1/2}
+  .time-ranges{grid-column:1/-1;gap:8px}
+  .time-ranges .field{width:100%}
+  .time-ranges input{flex:1;width:40%;min-height:42px}
+  .editor-nav button{flex:1 1 43%;padding:10px;font-size:.8rem}
+  .editor-toolbar{padding:10px;bottom:4px}
+  .editor-toolbar output:not(:empty){flex-basis:100%}
+  .service-fields{grid-template-columns:1fr 1fr}
+  .service-fields label:first-child{grid-column:1/-1}
+  #photoRows .edit-item{grid-template-columns:1fr}
+  .site-editor .btn.btn-sm{padding:10px 8px;font-size:.68rem}
+  .site-editor input,.site-editor select,.site-editor textarea{font-size:16px}
+}

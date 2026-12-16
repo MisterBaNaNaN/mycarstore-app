@@ -134,7 +134,7 @@ function openMove(a,date) {
         hint.textContent=result.closed?'Atelier fermé à cette date.':'Aucun créneau disponible ce jour-là.';
         return;
       }
-      result.available.forEach(s=>slots.add(new Option(s,s)));
+      result.available.forEach(s=>slots.add(new Option(s+(result.recommended?.includes(s)?' · conseillé':''),s)));
       slots.disabled=false;
       if (result.available.includes(a.creneau)) slots.value=a.creneau;
       check();

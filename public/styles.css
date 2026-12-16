@@ -1062,3 +1062,18 @@ footer .meta{
     color:black;background:white;max-width:none;backdrop-filter:none}
   .book-body *{color:black!important;background:white!important}
 }
+
+/* Services publiés, galerie et suggestions partagées avec l’atelier */
+.price-list,.garage-gallery .wrap>div{margin-top:32px}
+.price-list>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);padding:18px 0;flex-wrap:wrap}
+.price-list>div>div{flex:1;min-width:min(100%,180px)}
+.price-list small,.garage-gallery figcaption{display:block;color:var(--steel);margin-top:6px;font-size:.87rem}
+.price-list strong{font:600 .9rem var(--font-mono);color:var(--lime)}
+.garage-gallery .wrap>div{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr))}
+.garage-gallery figure{margin:0;min-width:0}
+.garage-gallery img{width:100%;aspect-ratio:3/2;object-fit:cover;display:block}
+.garage-gallery figure:only-child img{max-height:520px;object-fit:contain;background:var(--surface)}
+.garage-gallery,.price-list,#serviceChips span,.hero h1,.section-head,.service,.feature,.process-step,.faq-item{overflow-wrap:anywhere}
+.slot-choices:not(:empty):not([hidden]){display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--steel);font:600 .82rem var(--font-body);margin:6px 0 15px}
+.slot-choices button{color:var(--lime);border:1px solid #dcfa004a;padding:10px 12px;border-radius:4px;background:#dcfa000b;font:600 .8rem var(--font-body);cursor:pointer}
+.slot-choices button:hover,.slot-choices button[aria-pressed=true]{color:var(--ink);background:var(--lime)}

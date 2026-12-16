@@ -46,7 +46,7 @@
     <div class="wrap">
       <div>
         <p class="eyebrow">Garage multimarques — Morvillars, 90120</p>
-        <h1>Votre voiture mérite <em>un diagnostic précis.</em></h1>
+        <h1><span>Votre voiture mérite</span> <em>un diagnostic précis.</em></h1>
         <p class="lede">Mécanique, pièces &amp; accessoires, installation multimédia et LED : à Morvillars, un seul atelier prend en charge toutes les marques et toutes les générations de véhicules.</p>
         <div class="actions">
           <a class="btn btn-fill" href="#rdv">
@@ -93,7 +93,7 @@
             <dd>9h – 14h</dd>
           </div>
         </dl>
-        <div class="ticket-status"><span class="dot"></span> Devis établi avant intervention</div>
+        <div class="ticket-status"><span class="dot"></span> <span>Devis établi avant intervention</span></div>
       </div>
     </div>
   </section>
@@ -325,11 +325,12 @@
                 </select>
               </div>
               <div class="field full">
+                <div class="slot-choices" id="slotHints" hidden></div>
                 <label class="queue-opt" id="waitOption" hidden>
                   <input type="checkbox" name="waitlist">
                   <span><strong>Mon horaire est déjà pris</strong><small>Rejoindre la liste d’attente sans réserver. L’atelier vous contactera si une place se libère.</small></span>
                 </label>
-                <p class="hint" id="dateHint" aria-live="polite">Lun–ven 9h–18h30 · sam 9h–14h · fermé le dimanche.</p>
+                <p class="hint" id="dateHint" aria-live="polite">Choisissez une date pour consulter les disponibilités.</p>
               </div>
               <div class="field full">
                 <div class="chip-group">

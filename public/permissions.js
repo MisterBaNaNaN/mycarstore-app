@@ -5,7 +5,7 @@ const permissionLabels = {
   portal:['Espace client','Invitations, réinitialisation et révocation des accès clients'],
   reports:['Rapports','Statistiques et impayés'],
   reviews:['Avis','Modération et réponses de satisfaction'],
-  settings:['Réglages','Fermeture, surcharge et fidélité'],
+  settings:['Réglages','Site public, fermeture, surcharge et fidélité'],
   remove:['Suppression','Suppression de données dans les rubriques autorisées'],
   merge:['Fusion','Regroupement définitif de deux fiches clients']
 };
@@ -15,7 +15,7 @@ function can(key) {
 }
 function allowedTab(tab) {
   const grant={agenda:'agenda',atelier:'agenda',appointments:'agenda',waitlist:'agenda',
-    clients:'clients',client:'clients',reports:'reports',testimonials:'reviews',accounts:'owner'}[tab];
+    clients:'clients',client:'clients',reports:'reports',testimonials:'reviews',website:'settings',accounts:'owner'}[tab];
   return !grant || can(grant);
 }
 function restrictButtons(root) {

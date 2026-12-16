@@ -14,11 +14,17 @@ const booklet = require('./lib/booklet');
 const access = require('./lib/access');
 const followup = require('./lib/followup');
 const portal = require('./lib/portal');
+const {deadline} = require('./lib/billing');
+const website = require('./lib/website');
 
 const app = express();
+app.get('/vendor/qr.js',(req,res)=>res.sendFile(require.resolve('qrcode-generator')));
 app.set('trust proxy', true);
 app.use('/api', (req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
-app.use(express.json());
+app.get(['/','/index.html'],website.home);
+app.get('/media/atelier/:id',website.photo);
+const json=express.json();
+app.use((req,res,next)=>/^\/api\/admin\/website(\/preview)?\/?$/.test(req.path) ? next() : json(req,res,next));
 app.use(express.urlencoded({ extended: false }));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -55,7 +61,7 @@ function toDiscount(b) {
 /* ---------------------------------------------------------------------- */
 
 app.get('/api/public-status', (req, res) => {
-  res.json(state.getSiteStatus());
+  res.json(schedule.publicStatus());
 });
 
 app.get('/api/taken-slots', (req, res) => {
@@ -165,6 +171,10 @@ app.get('/api/me', (req, res) => {
 const adminRouter = express.Router();
 adminRouter.use(auth.requireAuth);
 adminRouter.use(access.authorize);
+const siteJson=express.json({limit:'9mb'});
+adminRouter.get('/website', website.read);
+adminRouter.post('/website/preview',siteJson,website.publish(true));
+adminRouter.put('/website',siteJson,website.publish(false));
 adminRouter.get('/clients/:id/portal', portal.manage);
 adminRouter.post('/clients/:id/portal', portal.manage);
 adminRouter.get('/appointments/:id/slots', schedule.moveSlots);
@@ -175,6 +185,7 @@ adminRouter.patch('/appointments/:id/attendance', followup.mark);
 
 adminRouter.get('/state', (req, res) => {
   const data = state.getAdminState(req.access);
+  data.services=website.current().services.map(s=>s.name);
   data.waitlist = req.access.permissions.includes('agenda') ? schedule.waitlist() : [];
   res.json(followup.enrich(data));
 });
@@ -362,10 +373,13 @@ function createDoc(table, req, res, defaultStatut) {
   const km = vehiculeId ? String(b.vehiculeKm ?? '').trim() : '';
   if (!/^\d{0,8}$/.test(km)) return res.status(400).json({error:'invalid_km'});
   const date = str(b.date).trim() || schedule.iso(new Date());
+  const invoice=table==='invoices';
+  const due=invoice ? deadline(date,b.dueDate) : null;
+  if (due===false) return res.status(400).json({error:'invalid_due_date'});
   const discount = toDiscount(b);
   const result = db.prepare(`
-    INSERT INTO ${table} (client_id, vehicule_id, date, statut, items, discount_type, discount_value, vehicule_km) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(clientId, vehiculeId, date, defaultStatut, JSON.stringify(items), discount.type, discount.value, km);
+    INSERT INTO ${table} (client_id, vehicule_id, date, statut, items, discount_type, discount_value, vehicule_km${invoice?',due_date':''}) VALUES (?, ?, ?, ?, ?, ?, ?, ?${invoice?',?':''})
+  `).run(clientId, vehiculeId, date, defaultStatut, JSON.stringify(items), discount.type, discount.value, km,...(invoice?[due]:[]));
   applyVehiculeKm(vehiculeId, km);
   res.status(201).json({ id: result.lastInsertRowid });
 }
@@ -404,8 +418,12 @@ async function updateDoc(table, statutOptions, req, res) {
     discountValue = discount.value;
   }
 
-  db.prepare(`UPDATE ${table} SET statut = ?, items = ?, vehicule_id = ?, date = ?, discount_type = ?, discount_value = ?, vehicule_km = ? WHERE id = ?`)
-    .run(statut, items, vehiculeId, date, discountType, discountValue, km, id);
+  const invoice=table==='invoices';
+  const due=invoice && (b.dueDate!==undefined || date!==existing.date)
+    ? deadline(date,b.dueDate===undefined ? existing.due_date : b.dueDate) : existing.due_date;
+  if (due===false) return res.status(400).json({error:'invalid_due_date'});
+  db.prepare(`UPDATE ${table} SET statut = ?, items = ?, vehicule_id = ?, date = ?, discount_type = ?, discount_value = ?, vehicule_km = ?${invoice?',due_date=?':''} WHERE id = ?`)
+    .run(statut, items, vehiculeId, date, discountType, discountValue, km,...(invoice?[due]:[]),id);
   if (km !== existing.vehicule_km || vehiculeId !== existing.vehicule_id) applyVehiculeKm(vehiculeId, km);
 
   let notified = null;

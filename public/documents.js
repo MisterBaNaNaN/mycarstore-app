@@ -22,6 +22,14 @@ function docDiscountAmount(entry){
 function docTotal(entry){
   return Math.max(0, docSubtotal(entry) - docDiscountAmount(entry));
 }
+function invoiceDeadline(entry, internal=false) {
+  if (!entry.dueDate) {
+    if (!internal || entry.statut==='payée') return '';
+    return 'Sans échéance'+(entry.ageDays==null?'':' · émise il y a '+entry.ageDays+' j');
+  }
+  const days=entry.overdueDays;
+  return 'Échéance le '+fmtFr(entry.dueDate)+(days?' · '+days+' jour'+(days>1?'s':'')+' de retard':'');
+}
 function discountLabel(entry){
   if(entry.discountType === 'percent') return '-' + entry.discountValue + '%';
   if(entry.discountType === 'fixed') return '-' + eur(entry.discountValue);
@@ -72,7 +80,7 @@ function printWorkshopDocument(c, entry, kind, onError){
         '<div class="brand"><span class="m">MY</span>CARSTORE' +
           '<div class="brand-meta">434 rue de la Basinière, ZAC des Tourelles<br>90120 Morvillars<br>03 65 67 69 62 — contact@mycarstore.fr<br>SIRET 944 840 842 00016</div>' +
         '</div>' +
-        '<div class="doc-title"><h1>' + docTitle + '</h1><div class="num">N° ' + docNumber + '<br>' + fmtFr(entry.date) + '</div></div>' +
+        '<div class="doc-title"><h1>' + docTitle + '</h1><div class="num">N° ' + docNumber + '<br>' + fmtFr(entry.date) + (kind==='invoice' && entry.dueDate ? '<br>Échéance le '+fmtFr(entry.dueDate) : '') + '</div></div>' +
       '</div>' +
       '<div class="parties">' +
         '<div class="party"><h3>Client</h3><p>' + escapeHtml(c.nom) + (c.adresse ? '<br>' + escapeHtml(c.adresse) : '') + (c.tel ? '<br>' + escapeHtml(c.tel) : '') + (c.email ? '<br>' + escapeHtml(c.email) : '') + '</p></div>' +

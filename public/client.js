@@ -87,7 +87,8 @@
       const tone=['payée','accepté'].includes(d.statut)?'paid':d.statut==='impayée'?'soon':'sent';
       return `<details class="portal-doc">
         <summary><div><strong>${quotes?'DEVIS':'FACT'}-${d.id}</strong> · ${safe(fmtFr(d.date))}
-        <small>${safe(car || d.items[0]?.label)}</small></div>
+        <small>${safe(car || d.items[0]?.label)}</small>
+        ${!quotes && d.dueDate?`<small class="${d.overdueDays?'late':''}">${safe(invoiceDeadline(d))}</small>`:''}</div>
         <span class="chip-status tone-${tone}">${safe(d.statut)}</span><b>${eur(docTotal(d))}</b></summary>
         ${d.items.map(it=>`<div class="portal-line"><span>${safe(it.label)}<small>${safe(it.qty)} × ${eur(it.price)}</small></span><b>${eur(it.qty*it.price)}</b></div>`).join('')}
         ${docDiscountAmount(d)?`<div class="portal-line">Remise <b>− ${eur(docDiscountAmount(d))}</b></div>`:''}
