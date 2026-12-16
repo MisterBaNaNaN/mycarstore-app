@@ -17,6 +17,9 @@ const portal = require('./lib/portal');
 const {deadline} = require('./lib/billing');
 const website = require('./lib/website');
 const workday = require('./lib/workday');
+const trade = require('./lib/trade');
+const household = require('./lib/household');
+const papers = require('./lib/papers');
 
 const app = express();
 app.get('/vendor/qr.js',(req,res)=>res.sendFile(require.resolve('qrcode-generator')));
@@ -173,6 +176,9 @@ app.get('/api/me', (req, res) => {
 const adminRouter = express.Router();
 adminRouter.use(auth.requireAuth);
 adminRouter.use(access.authorize);
+trade.install(adminRouter);
+household.install(adminRouter);
+papers.install(adminRouter);
 const siteJson=express.json({limit:'9mb'});
 adminRouter.get('/website', website.read);
 adminRouter.post('/website/preview',siteJson,website.publish(true));
@@ -192,8 +198,13 @@ adminRouter.patch('/tasks/:kind(appointment|quote)/:id',workday.check);
 adminRouter.get('/state', (req, res) => {
   const data = state.getAdminState(req.access);
   data.services=website.current().services.map(s=>s.name);
+  data.catalog=req.access.permissions.includes('billing')?trade.catalog():[];
   data.waitlist = req.access.permissions.includes('agenda') ? schedule.waitlist() : [];
-  res.json(workday.enrich(followup.enrich(data)));
+  followup.enrich(data);
+  workday.enrich(data);
+  household.enrich(data);
+  papers.enrich(data);
+  res.json(data);
 });
 
 adminRouter.get('/reports', (req, res) => {
@@ -370,6 +381,7 @@ function applyVehiculeKm(vehiculeId, kmValue) {
 function createDoc(table, req, res, defaultStatut) {
   const clientId = Number(req.params.id);
   const b = req.body || {};
+  if (!trade.validLines(b.items,res)) return;
   const items = toItemsArray(b.items);
   if (items.length === 0) { res.status(400).json({ error: 'missing_items' }); return; }
   const vehiculeId = b.vehiculeId ? Number(b.vehiculeId) : null;
@@ -409,6 +421,7 @@ async function updateDoc(table, statutOptions, req, res) {
   let discountType = existing.discount_type;
   let discountValue = existing.discount_value;
   if (b.items !== undefined) {
+    if (!trade.validLines(b.items,res)) return;
     const newItems = toItemsArray(b.items);
     if (newItems.length === 0) { res.status(400).json({ error: 'missing_items' }); return; }
     items = JSON.stringify(newItems);
@@ -466,6 +479,7 @@ adminRouter.post('/overload-threshold', (req, res) => {
 });
 
 adminRouter.post('/templates', (req, res) => {
+  if (!trade.validLines(req.body?.items,res)) return;
   const b = req.body || {};
   const nom = str(b.nom).trim();
   const items = toItemsArray(b.items);

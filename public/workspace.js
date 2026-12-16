@@ -3,7 +3,10 @@ function clientTabs(c, appointments) {
   const panes=[
     ['overview','Aperçu'],['vehicles','Véhicules',c.vehicules.length],
     ['appointments','RDV',appointments,'agenda'],['quotes','Devis',c.quotes.length,'billing'],
-    ['invoices','Factures',c.invoices.length,'billing'],['history','Historique']
+    ['invoices','Factures',c.invoices.length,'billing'],['papers','Documents',c.papers?.length],
+    ['household','Famille',c.drivers?.length],
+    ...(c.referral?.enabled?[['referral','Parrainage',c.referral.available,'billing']]:[]),
+    ['history','Historique']
   ];
   return `<nav class="record-tabs" aria-label="Fiche client">${panes.filter(([, , ,right])=>!right || can(right))
     .map(([key,title,count])=>`<button type="button" aria-controls="pane-${key}" data-action="pane" data-key="${key}">${title}${count?` <small>${count}</small>`:''}</button>`).join('')}</nav>`;

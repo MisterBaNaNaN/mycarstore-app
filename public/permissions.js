@@ -1,11 +1,11 @@
 const permissionLabels = {
   agenda:['Agenda','RDV, présences, pièces à recevoir, atelier et liste d’attente'],
-  clients:['Clients','Fiches, véhicules, carnets et partage'],
-  billing:['Devis et factures','Tarifs, paiements, modèles et fidélité'],
+  clients:['Clients','Fiches, conducteurs, véhicules, documents et carnets'],
+  billing:['Devis et factures','Catalogue, paiements, modèles et parrainage'],
   portal:['Espace client','Invitations, réinitialisation et révocation des accès clients'],
   reports:['Rapports','Statistiques et impayés'],
   reviews:['Avis','Modération et réponses de satisfaction'],
-  settings:['Réglages','Site public, bannières, fermeture, surcharge et fidélité'],
+  settings:['Réglages','Site public, fermeture, surcharge, fidélité et programme de parrainage'],
   remove:['Suppression','Suppression de données dans les rubriques autorisées'],
   merge:['Fusion','Regroupement définitif de deux fiches clients']
 };
@@ -15,7 +15,7 @@ function can(key) {
 }
 function allowedTab(tab) {
   const grant={agenda:'agenda',atelier:'agenda',appointments:'agenda',waitlist:'agenda',
-    clients:'clients',client:'clients',reports:'reports',testimonials:'reviews',website:'settings',accounts:'owner'}[tab];
+    clients:'clients',client:'clients',catalog:'billing',reports:'reports',testimonials:'reviews',website:'settings',accounts:'owner'}[tab];
   return !grant || can(grant);
 }
 function restrictButtons(root) {

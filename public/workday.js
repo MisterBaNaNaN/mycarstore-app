@@ -75,10 +75,10 @@ function attachParts(a,expanded=false) {
   });
 }
 
-function workdayGroups() {
+function workdayGroups(tomorrow=false) {
   const groups=[];
   if (can('agenda')) {
-    const schedule=new Map(STATE.tasks.appointments.map(t=>[t.id,t]));
+    const schedule=new Map((tomorrow?STATE.tasks.tomorrow:STATE.tasks.appointments).map(t=>[t.id,t]));
     const appts=[],parts=[];
     const sorted=STATE.appointments.filter(a=>a.status!=='annule' && a.attendance!=='absent')
       .sort((a,b)=>a.date.localeCompare(b.date) || creneauStartMinutes(a.creneau)-creneauStartMinutes(b.creneau));
@@ -86,18 +86,23 @@ function workdayGroups() {
       const vehicle=[a.marque,a.modele,a.immat].filter(Boolean).join(' · ');
       const link=`<button type="button" class="btn btn-line btn-sm" data-action="open-appt" data-id="${a.id}">Rendez-vous</button>`;
       const task=schedule.get(a.id);
+      if (tomorrow && !task) continue;
+      const missing=a.parts.filter(p=>!p.receivedOn);
+      const supply=!a.parts.length?'Aucune pièce renseignée':missing.length?
+        'À recevoir · '+missing.map(p=>p.label).join(', '):'Pièces reçues';
       if (task) appts.push({...task,kind:'appointment',link,
-        title:a.creneau+' · '+a.nom,detail:[vehicle,(a.services||[]).join(', '),a.attendance==='present'?'Présent':APPT_STATUS_LABEL[a.status]].filter(Boolean).join(' · ')});
+        title:a.creneau+' · '+a.nom,detail:[vehicle,(a.services||[]).join(', '),a.attendance==='present'?'Présent':APPT_STATUS_LABEL[a.status],
+          tomorrow && supply,a.pret && 'Prêt demandé'].filter(Boolean).join(' · ')});
       for (const part of a.parts) {
-        if (part.receivedOn && part.receivedOn!==STATE.today) continue;
+        if (!tomorrow && part.receivedOn && part.receivedOn!==STATE.today) continue;
         parts.push({id:part.id,kind:'part',done:!!part.receivedOn,part,appt:a.id,link,title:part.label,
           detail:[a.nom,vehicle,fmtFr(a.date),a.creneau].filter(Boolean).join(' · ')});
       }
     }
-    groups.push({id:'arrivals',label:'Véhicules du jour',rows:appts,help:'Cochez les dossiers préparés. Le pointage se fait dans le rendez-vous.'},
-      {id:'parts',label:'Pièces à recevoir',rows:parts,help:'Tous les rendez-vous actifs. Cochez à réception. Ajoutez les pièces depuis un rendez-vous.'});
+    groups.push({id:'arrivals',label:tomorrow?'Véhicules de demain':'Véhicules du jour',rows:appts,help:'Cochez les dossiers préparés. Le pointage se fait dans le rendez-vous.'},
+      {id:'parts',label:tomorrow?'Pièces pour demain':'Pièces à recevoir',rows:parts,help:tomorrow?'Pièces notées sur les rendez-vous de demain. Cochez à réception.':'Tous les rendez-vous actifs. Cochez à réception. Ajoutez les pièces depuis un rendez-vous.'});
   }
-  if (can('billing')) {
+  if (!tomorrow && can('billing')) {
     const pending=new Map(STATE.tasks.quotes.map(t=>[t.id,t]));
     const rows=[];
     for (const c of STATE.clients) for (const q of c.quotes) {
@@ -115,15 +120,17 @@ function workdayGroups() {
 }
 function workdayPanel() {
   if (!STATE.tasks || !(can('agenda') || can('billing'))) return '';
-  const groups=workdayGroups();
+  const tomorrow=can('agenda') && adminState.prepareDate===STATE.tomorrow;
+  const groups=workdayGroups(tomorrow);
   const all=groups.flatMap(g=>g.rows);
   const completed=all.filter(t=>t.done).length;
-  const day=new Date(STATE.today+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
+  const day=new Date((tomorrow?STATE.tomorrow:STATE.today)+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});
   return `<section class="admin-panel workday">
-    <div class="workday-head"><div><h3>Tâches du jour</h3><span>${day} · suivi partagé</span></div>
+    <div class="workday-head"><div><h3>${tomorrow?'Préparation de demain':'Tâches du jour'}</h3><span>${day} · suivi partagé</span></div>
+      ${can('agenda')?`<button type="button" class="btn btn-line btn-sm" data-prepare="${tomorrow?'':STATE.tomorrow}">${tomorrow?'← Aujourd’hui':'Préparer demain · '+STATE.tasks.tomorrow.length+' RDV →'}</button>`:''}
       <div><strong>${all.length?completed+' / '+all.length:'Rien en attente'}</strong>
       ${all.length?`<progress value="${completed}" max="${all.length}" aria-label="Tâches terminées"></progress>`:''}</div></div>
-    ${groups.map(g=>`<details data-group="${g.id}" ${adminState.dayGroups?.[g.id]?'open':''}>
+    ${groups.map(g=>`<details data-group="${g.id}" ${(adminState.dayGroups?.[g.id]??tomorrow)?'open':''}>
       <summary>${g.label}<span>${g.rows.filter(t=>!t.done).length}</span></summary>
       <p>${g.help}</p>
       <div class="task-rows">${g.rows.map(t=>`<div class="daily-entry">
@@ -134,6 +141,14 @@ function workdayPanel() {
 function bindWorkday(el) {
   const panel=el.querySelector('.workday');
   if (!panel) return;
+  const toggle=panel.querySelector('[data-prepare]');
+  const date=adminState.prepareDate===STATE.tomorrow?STATE.tomorrow:STATE.today;
+  if (toggle) toggle.onclick=()=>{
+    adminState.prepareDate=toggle.dataset.prepare;
+    adminState.dayGroups={};
+    adminState.dayScroll={};
+    renderAdmin();
+  };
   adminState.dayGroups ||= {};
   adminState.dayScroll ||= {};
   for (const section of panel.querySelectorAll('details')) {
@@ -151,7 +166,7 @@ function bindWorkday(el) {
     panel.querySelectorAll('input').forEach(input=>input.disabled=true);
     try {
       if (kind==='part') await receivePart(appointment,{id,receivedOn:received || null},box.checked);
-      else await api('PATCH','/api/admin/tasks/'+kind+'/'+id,{key,done:box.checked});
+      else await api('PATCH','/api/admin/tasks/'+kind+'/'+id,{key,done:box.checked,date});
       await refreshState();
     } catch (err) {
       box.checked=!box.checked;

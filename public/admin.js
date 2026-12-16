@@ -464,9 +464,9 @@ function openDocForm(clientId, kind, entry){
     var row = document.createElement('div');
     row.className = 'doc-item-row';
     row.innerHTML =
-      '<input type="text" class="di-label" placeholder="Désignation" value="' + (prefill ? escapeHtml(prefill.label) : '') + '">' +
-      '<input type="number" class="di-qty" placeholder="Qté" value="' + (prefill ? prefill.qty : 1) + '" min="0" step="any">' +
-      '<input type="number" class="di-price" placeholder="Prix unitaire €" min="0" step="0.01" value="' + (prefill ? prefill.price : '') + '">' +
+      '<input type="text" class="di-label" aria-label="Désignation" placeholder="Désignation" value="' + (prefill ? escapeHtml(prefill.label) : '') + '">' +
+      '<input type="number" class="di-qty" aria-label="Quantité" placeholder="Qté" value="' + (prefill ? escapeHtml(prefill.qty) : 1) + '" min="0" step="any">' +
+      '<input type="number" class="di-price" aria-label="Prix unitaire en euros" placeholder="Prix unitaire €" min="0" step="0.01" value="' + (prefill ? escapeHtml(prefill.price) : '') + '">' +
       '<span class="di-total">' + eur(prefill ? prefill.qty * prefill.price : 0) + '</span>' +
       (kind === 'quote' ? '<label class="di-deferred-label" title="Le client n\'a pas retenu cette ligne — la proposer au prochain passage"><input type="checkbox" class="di-deferred"' + (prefill && prefill.deferred ? ' checked' : '') + '> Reporté</label>' : '') +
       '<button type="button" class="di-remove" title="Retirer la ligne">×</button>';
@@ -496,6 +496,7 @@ function openDocForm(clientId, kind, entry){
   }
   document.getElementById('addLineBtn').addEventListener('click', function(){ addRow(); });
   if(kind==='quote') quoteAssistant(form,c,entry?.id,addRow,updateGrandTotal);
+  const checkLines=billingTools(form,kind,entry,addRow,updateGrandTotal);
   watchMileage(form,kind,entry?.id);
   form.querySelector('[data-close]').onclick = closeModal;
 
@@ -513,6 +514,7 @@ function openDocForm(clientId, kind, entry){
   }
 
   document.getElementById('saveTemplateBtn').addEventListener('click', function(){
+    if(!checkLines()) return;
     var items = [];
     itemsWrap.querySelectorAll('.doc-item-row').forEach(function(row){
       var label = row.querySelector('.di-label').value.trim();
@@ -542,7 +544,7 @@ function openDocForm(clientId, kind, entry){
       var deferredBox = row.querySelector('.di-deferred');
       if(label && qty > 0){ items.push({label:label, qty:qty, price:price, deferred: deferredBox ? deferredBox.checked : false}); }
     });
-    if(items.length === 0) return;
+    if(!checkLines()) return;
     var payload = {
       vehiculeId: form.vehiculeId.value || null,
       vehiculeKm: form.vehiculeId.value ? vehKmInput.value.trim() : '',
@@ -559,8 +561,10 @@ function openDocForm(clientId, kind, entry){
       var endpoint = '/api/admin/clients/' + clientId + '/' + (kind === 'quote' ? 'quotes' : 'invoices');
       req = api('POST', endpoint, payload);
     }
-    afterAction(req);
-    closeModal();
+    var save=form.querySelector('button[type=submit]');
+    save.disabled=true;
+    req.then(function(){ if(form.isConnected) closeModal(); return refreshState(); })
+      .catch(function(err){save.disabled=false;notice(err.info?.message || 'Échec de l’enregistrement. Vérifiez le document.','warn');});
   });
 }
 
@@ -1017,6 +1021,7 @@ function renderDashboard(){
       '<div class="stat-card" data-panel="billing"><div class="label">Total impayé</div><div class="value' + (totalUnpaid > 0 ? ' warn' : ' ok') + '">' + eur(totalUnpaid) + '</div></div>' +
     '</div>' +
     workdayPanel() +
+    referralDashboard() +
     overduePanel() +
     '<div class="admin-panel" id="garageStatus" data-panel="settings">' +
       '<div class="admin-panel-head"><h3>Statut de l\'atelier</h3></div>' +
@@ -1336,6 +1341,7 @@ function renderClientDetail(id){
           '<td>' + eur(total) + (hasDiscount ? '<br><span class="muted" style="font-size:0.72rem;">' + escapeHtml(discountLabel(entry)) + '</span>' : '') + '</td>' +
           '<td><span class="chip-status ' + tone + '"><span class="dot"></span>' + escapeHtml(entry.statut) + '</span></td>' +
           '<td><div class="row-actions">' +
+            (kind==='quote'?conversionButton(c,entry):entry.sourceQuoteId?'<button type="button" class="btn btn-line" data-action="see-quote" data-id="'+c.id+'" data-did="'+entry.sourceQuoteId+'">DEVIS-'+entry.sourceQuoteId+' ↗</button>':'') +
             '<button type="button" class="btn btn-fill" data-action="print-pdf" data-id="' + c.id + '" data-did="' + entry.id + '" data-kind="' + kind + '">PDF</button>' +
             '<a class="btn btn-line" href="' + mailHref + '">E-mail</a>' +
             '<a class="btn btn-line" href="' + smsHref + '">SMS</a>' +
@@ -1371,6 +1377,7 @@ function renderClientDetail(id){
     '</div>' +
 
     clientTabs(c, linkedAppts.length) +
+    accountPanes(c) + paperPane(c) +
     '<section class="client-pane" id="pane-overview" data-pane="overview" hidden>' +
     duplicatePanel(c) + mileagePanel(c) + repairsPanel(c) +
     '<div class="admin-grid client-numbers">' +
@@ -1430,7 +1437,7 @@ function renderClientDetail(id){
     '<section class="client-pane" id="pane-invoices" data-pane="invoices" hidden>' +
     '<div class="admin-panel" data-panel="billing">' +
       '<div class="admin-panel-head"><h3>Factures</h3><button type="button" class="btn btn-fill" data-action="add-facture" data-id="' + c.id + '">+ Nouvelle facture</button></div>' +
-      docRows(c.invoices, 'invoice') +
+      invoiceChecks(c) + docRows(c.invoices, 'invoice') +
     '</div>' +
 
     '</section>' +
@@ -1704,6 +1711,7 @@ function renderAdmin(){
   else if(adminState.tab === 'appointments') content = renderAppointments();
   else if(adminState.tab === 'clients') content = renderClients();
   else if(adminState.tab === 'client') content = renderClientDetail(adminState.clientId);
+  else if(adminState.tab === 'catalog') content = catalogPanel();
   else if(adminState.tab === 'reports') content = renderReports();
   else if(adminState.tab === 'testimonials') content = renderTestimonials();
   else if(adminState.tab === 'website') content='<div id="siteEditor" class="site-editor"></div>';
@@ -1720,6 +1728,7 @@ function renderAdmin(){
         tabBtn('waitlist', 'Liste d’attente' + (STATE.waitlist?.length ? ' · ' + STATE.waitlist.length : '')) +
         tabBtn('appointments', 'Rendez-vous' + (newCount ? ' · ' + newCount : '')) +
         tabBtn('clients', 'Clients') +
+        tabBtn('catalog', 'Catalogue') +
         tabBtn('reports', 'Rapports') +
         tabBtn('testimonials', 'Avis' + (attentionTestimonials ? ' · ' + attentionTestimonials : '')) +
         tabBtn('website', 'Site') +
@@ -1737,8 +1746,15 @@ function renderAdmin(){
 
   restrictButtons(el);
   if(adminState.tab==='dashboard') bindWorkday(el);
+  if(adminState.tab==='catalog') bindCatalog(el);
   if(adminState.tab==='website') mountWebsite(el.querySelector('#siteEditor'));
-  if(adminState.tab==='client') selectClientPane(adminState.record?.key);
+  if(adminState.tab==='client') {
+    selectClientPane(adminState.record?.key);
+    const record=findClient(adminState.clientId);
+    bindAccounts(record);
+    // Keep the quote that was displayed, even if polling updates STATE.
+    el.querySelectorAll('[data-action="convert-quote"]').forEach(btn=>btn.record=record);
+  }
   if(adminState.tab==='agenda') bindAgendaMove(el.querySelector('.cal-scroll'));
   var activeTab = el.querySelector('.admin-tab.active');
   if(activeTab && activeTab.parentElement.scrollWidth > activeTab.parentElement.clientWidth){
@@ -1770,6 +1786,7 @@ document.getElementById('adminApp').addEventListener('click', function(e){
   if((action==='tab' || action==='logout') && !leaveEditor()) return;
   if(action==='see-invoice') return jumpTo('client',Number(id),'invoice-'+did);
   if(action==='see-quote') return jumpTo('client',Number(id),'quote-'+did);
+  if(tradeAction(action,target) || accountAction(action,target) || paperAction(action,target)) return;
   if(workspaceAction(action,target) || reviewAction(action,target) || workshopAction(action, target)) return;
   if(action === 'tab'){
     adminState.tab = target.getAttribute('data-tab');

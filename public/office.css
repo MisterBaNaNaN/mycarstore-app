@@ -1,0 +1,61 @@
+.record-tabs,.portal-tabs{flex-wrap:wrap}
+.record-tabs button{min-width:max-content;padding:0 10px}
+#account .portal-tabs button{white-space:nowrap;min-height:44px}
+.client-pane.admin-panel{padding:clamp(16px,3vw,28px)}
+.trade-entry,.referral-code,.offer-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px}
+.trade-entry{padding:16px 0;border-top:1px solid var(--line);font-size:.92rem;overflow-wrap:anywhere}
+.trade-entry>div:first-child{flex:1;min-width:min(100%,200px)}
+.trade-entry strong,.trade-entry small{display:block;line-height:1.55}
+.trade-entry small,.trade-form p,.household p,.referral-card p{color:#b4b6bd;line-height:1.65;font-size:.88rem}
+.trade-entry b,.referral-card strong,.referral-code b{color:var(--lime)}
+.catalog-filters,.office-two,.paper-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.catalog-filters{grid-template-columns:2fr 1fr;margin-bottom:20px}
+.trade-form,.trade-form label,.sponsor-form label{display:grid;gap:8px;min-width:0}
+.trade-form{gap:15px}
+.trade-form h3,.trade-form p{margin:0}
+.trade-form input[type=time]{width:100%;min-width:0;background:var(--surface);color:var(--paper);font:400 .95rem var(--font-body);padding:11px 13px;border:1px solid var(--line);border-radius:2px}
+.trade-form input[type=time],.trade-form input[type=date],#docForm input[type=date]{color-scheme:dark}
+.trade-form h4{margin:8px 0 0;color:var(--lime)}
+.trade-form :is(input,textarea,select){background-color:var(--ink)}
+.trade-form input[type=time]{background-color:var(--ink)}
+.trade-form label,.sponsor-form label{font:600 .85rem/1.5 var(--font-body);color:#c6c8ce}
+.trade-form [role=alert],.line-issues,.referral-card [role=status]{color:var(--warn)}
+.trade-form fieldset{border:1px solid var(--line);border-radius:4px;min-width:0}
+.trade-form .office-check{display:flex;align-items:center;gap:8px;overflow-wrap:anywhere;cursor:pointer;padding:7px 0}
+.office-check input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--lime)}
+.household .admin-panel-head{margin-bottom:10px}
+.household h3,.referral-card h3,.client-pane.admin-panel h3{font-size:1.15rem;text-transform:uppercase}
+.household>h3,.referral-card>h3:not(:first-child){margin:24px 0 10px}
+.referral-card{overflow-wrap:anywhere}
+.referral-code{justify-content:flex-start;border-radius:4px;padding:12px;margin:14px 0;background:var(--ink);font-size:.85rem}
+.referral-code b{font:700 .94rem var(--font-mono)}
+.referral-card progress{accent-color:var(--lime);width:min(360px,100%);display:block;margin:12px 0}
+.sponsor-form{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin:15px 0}
+.sponsor-form label{max-width:100%}
+.paper-choices{margin:20px 0 28px}
+.paper-choices button{white-space:normal;justify-content:flex-start;line-height:1.5;min-height:56px}
+.modal.paper-modal,.modal:has(#docForm){max-width:710px}
+.modal:has(#docForm) .modal-actions{flex-wrap:wrap}
+.line-issues:not(:empty){white-space:pre-line;font-size:.85rem;line-height:1.6;border-left:2px solid var(--warn);padding:6px 12px;margin:12px 0}
+.line-suggest{grid-column:1/-1;display:grid;gap:6px}
+.line-suggest:empty{display:none}
+.line-suggest button{background:#dcfa000b;border:1px solid #dcfa0038;color:var(--lime);font:600 .78rem/1.45 var(--font-body);border-radius:5px;text-align:left;overflow-wrap:anywhere;cursor:pointer;padding:8px}
+#docForm .suggestions button span{min-width:0;overflow-wrap:anywhere}
+#docForm .doc-item-row{margin-bottom:16px}
+#docForm .doc-item-row .di-total{white-space:normal}
+#docForm .doc-item-row .di-deferred-label{grid-column:1/3}
+@media(max-width:700px){
+  .catalog-filters,.paper-choices,.office-two{grid-template-columns:1fr}
+  .trade-form input,.trade-form select{min-width:0}
+  .record-tabs button{font-size:.78rem;gap:4px;min-width:max-content;padding:0 8px}
+  .trade-entry .row-actions{width:100%;flex-wrap:wrap}
+  #account .portal-tabs{gap:6px}
+  #account .portal-tabs button{padding:6px 8px;font-size:.82rem}
+  .paper-choices{gap:8px}
+  .paper-choices button{min-height:44px}
+  #docForm .doc-item-row{grid-template-columns:56px minmax(74px,1fr) auto 22px;gap:5px}
+  #docForm .doc-item-row .di-label{grid-row:1;grid-column:1/-1}
+  #docForm .doc-item-row .di-remove{grid-row:2;grid-column:4}
+  #docForm .doc-item-row .di-deferred-label{grid-row:3}
+  #docForm .doc-item-row .di-total{max-width:66px;font-size:.72rem}
+}

@@ -99,9 +99,29 @@
   }
 
   function switchSection(key) {
+    if (key==='referral' && !client.referral) key='appointments';
     section=key;
     root.querySelectorAll('[data-section]').forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.section===key)));
-    root.querySelector('#clientContent').innerHTML=key==='appointments'?appointmentList(client.appointments):documents(key);
+    const body=root.querySelector('#clientContent');
+    if (key==='household') {
+      body.innerHTML=householdList(client);
+      body.querySelectorAll('[data-driver],[data-driver-drop]').forEach(button=>button.onclick=async()=>{
+        const driver=client.drivers.find(d=>d.id===Number(button.dataset.driver || button.dataset.driverDrop));
+        if (button.dataset.driverDrop) {
+          if (!driver || !confirm('Retirer ce conducteur ?')) return;
+          try {await request('drivers',{id:driver.id,revision:driver.revision,remove:true});await load();}
+          catch {document.getElementById('clientMsg').textContent='Actualisez votre espace et réessayez.';}
+          return;
+        }
+        body.innerHTML=driverForm(client,driver);
+        bindDriver(body.querySelector('form'),driver,()=>switchSection('household'),async data=>{
+          await request('drivers',data);await load();
+        });
+      });
+    } else if (key==='referral') {
+      body.innerHTML=referralCard(client.referral);
+      bindReferral(body,client.referral,async code=>{await request('sponsor',{code});await load();});
+    } else body.innerHTML=key==='appointments'?appointmentList(client.appointments):documents(key);
   }
 
   function display(activated) {
@@ -129,6 +149,8 @@
         <button data-section="appointments">Rendez-vous</button>
         <button data-section="quote">Devis</button>
         <button data-section="invoice">Factures</button>
+        <button data-section="household">Famille</button>
+        ${client.referral?'<button data-section="referral">Parrainage</button>':''}
       </nav>
       <section id="clientContent" class="portal-card"></section>
       <p class="portal-help" role="status" id="clientMsg"></p>`;

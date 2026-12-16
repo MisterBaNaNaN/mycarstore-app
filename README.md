@@ -139,6 +139,28 @@ Jusqu’à huit bannières peuvent être enregistrées, y compris les offres ter
 - **Agenda** permet de glisser un rendez-vous en attente ou confirmé vers une date, puis de valider l’horaire. Sur téléphone, faites glisser la poignée. Le bouton **Déplacer** permet aussi de sélectionner un autre mois. Un rendez-vous annulé ou déjà pointé ne peut pas être déplacé par ce raccourci. Le serveur vérifie à nouveau la disponibilité avant d’enregistrer le déplacement. Le statut est conservé et le client ne reçoit aucun message automatique.
 - **Actions rapides** est accessible par le bouton **+**. Dans l’administration, les raccourcis utilisent la fiche ouverte lorsque c’est possible. Sur le site public, les actions concernent le garage et l’espace client.
 
+## Facturation et catalogue
+
+- **Devis → Facturer** crée une facture impayée datée du jour, avec une échéance modifiable à 30 jours. Pour un devis envoyé, utilisez **Accepter et facturer** uniquement après accord du client. Une nouvelle demande de conversion retrouve la même facture tant qu’elle existe. Un devis refusé ou entièrement reporté ne peut pas être facturé.
+- La facture reprend le véhicule, le kilométrage du devis, les lignes retenues et la remise. Le montant sur le bouton tient compte des lignes écartées. La conversion ne remplace pas un relevé plus récent sur la fiche. Les deux documents restent indépendants après la conversion.
+- **Catalogue** centralise les prix unitaires, références et fournisseurs des pièces et prestations. Le droit **Devis et factures** est nécessaire. Le droit de suppression est nécessaire pour retirer une référence. Les documents déjà créés conservent leurs prix. Le fournisseur reste interne.
+- Pendant la saisie, **Catalogue et tarifs pratiqués** ajoute une ligne. Les suggestions sous le libellé proposent des tarifs du catalogue et de factures similaires, avant remise. Cliquer sur un tarif modifie seulement le prix de cette ligne.
+- Une ligne sans prix, sans libellé ou sans quantité positive bloque la sauvegarde. Une gratuité explicite, un libellé répété ou une quantité inhabituelle demande confirmation. Le contrôle signale une quantité supérieure à 20 ou au moins cinq fois la médiane des 15 dernières quantités comparables si trois relevés existent. **Factures à vérifier** regroupe les alertes sur les factures de la fiche. Le garage choisit les corrections.
+
+## Préparation et documents
+
+**Tâches du jour → Préparer demain** affiche la journée suivante à l’heure de Paris, y compris les demandes en attente. Vérifiez les véhicules, les prestations, le prêt demandé et les pièces notées dans les rendez-vous. La coche de préparation est conservée le lendemain si le dossier reste identique. Pour corriger une réception, ouvrez le rendez-vous concerné.
+
+Dans **Fiche client → Documents**, choisissez une attestation de dépôt, un bon de restitution, un prêt de véhicule ou un ordre de réparation. La saisie reprend les véhicules et conducteurs de la fiche. L’ordre peut reprendre les travaux retenus d’un devis. Relisez le document et complétez les conditions propres au garage, notamment pour le prêt. Après enregistrement, les coordonnées et informations sont conservées dans le document. Utilisez **Imprimer / PDF** pour remettre un exemplaire à signer, ou **Dupliquer** pour préparer un autre document. Ces documents restent dans l’administration.
+
+## Famille et parrainage
+
+Dans **Famille**, le titulaire du compte client et l’atelier peuvent ajouter des profils de conducteurs et les associer à plusieurs véhicules du même dossier. Un profil de conducteur n’ouvre pas d’accès indépendant. Le titulaire garde son identifiant et son mot de passe personnels.
+
+Le parrainage est désactivé au départ. Avec le droit **Réglages**, ouvrez **Tableau de bord → Parrainage → Configurer le parrainage** et choisissez une récompense et le nombre de filleuls nécessaires. Le code personnel apparaît alors dans **Parrainage** sur la fiche et dans l’espace client.
+
+Le filleul ou le garage enregistre le code du parrain avant le premier règlement. Chaque filleul ayant au moins une facture payée compte une seule fois. Le parrain voit les totaux sans la liste des noms. Le garage remet l’avantage puis le marque comme remis sur la fiche du parrain. Cette opération enregistre la récompense et son coût en filleuls sans modifier les factures. Les récompenses déjà remises conservent leur seuil et leur libellé si le programme change.
+
 ## Sécurité — à faire avant un vrai lancement public
 
 - Change le mot de passe admin par défaut dès la première connexion (bouton "Mot de passe" dans l'admin).
