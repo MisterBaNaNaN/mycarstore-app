@@ -1,11 +1,11 @@
 const permissionLabels = {
-  agenda:['Agenda','RDV, présences, atelier et liste d’attente'],
+  agenda:['Agenda','RDV, présences, pièces à recevoir, atelier et liste d’attente'],
   clients:['Clients','Fiches, véhicules, carnets et partage'],
   billing:['Devis et factures','Tarifs, paiements, modèles et fidélité'],
   portal:['Espace client','Invitations, réinitialisation et révocation des accès clients'],
   reports:['Rapports','Statistiques et impayés'],
   reviews:['Avis','Modération et réponses de satisfaction'],
-  settings:['Réglages','Site public, fermeture, surcharge et fidélité'],
+  settings:['Réglages','Site public, bannières, fermeture, surcharge et fidélité'],
   remove:['Suppression','Suppression de données dans les rubriques autorisées'],
   merge:['Fusion','Regroupement définitif de deux fiches clients']
 };

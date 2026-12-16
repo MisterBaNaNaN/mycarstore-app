@@ -120,7 +120,17 @@ Les horaires déterminent les créneaux proposés, le compteur de disponibilité
 
 Les prestations sont proposées dans le formulaire public et dans l’agenda. Les anciens rendez-vous conservent leurs libellés. Un tarif ou une description fait apparaître la grille de prix sur le site. Les montants sont indépendants des devis et factures. La galerie accepte six photos. Les photos publiées sont converties en WebP et conservées dans la base SQLite avec le contenu du site.
 
+### Programmer une offre
+
+Dans **Site → Bannières**, choisissez **Ajouter une bannière**. Saisissez le titre, les conditions éventuelles et les dates. Choisissez un style et un bouton de destination. **Voir au premier jour** permet de vérifier une offre future sans la rendre publique. Cliquez sur **Publier** une fois les réglages prêts.
+
+Jusqu’à huit bannières peuvent être enregistrées, y compris les offres terminées. Les offres activées sont visibles du premier au dernier jour inclus, à l’heure de Paris. Les offres simultanées apparaissent dans l’ordre choisi. Les visiteurs qui ont déjà la page ouverte reçoivent la mise à jour lors de la prochaine vérification du statut, normalement sous une minute. Pour interrompre une offre, décochez sa case d’activation puis publiez.
+
 ## Utiliser l’atelier
+
+- **Tableau de bord → Tâches du jour** est partagé entre les employés. Le garage voit les dossiers du jour à préparer par ordre horaire, les pièces à recevoir et les devis envoyés en attente de réponse. Les coches de préparation et de suivi concernent uniquement la journée à Paris. Elles ne modifient ni la présence ni le statut du devis et ne déclenchent aucun envoi. Un devis sans réponse revient le lendemain.
+- **Rendez-vous → Pièces à recevoir** permet de saisir les pièces attendues. Elles restent dans les tâches jusqu’à réception, même si le rendez-vous change de jour. Les rendez-vous annulés et les absences sont exclus. Cochez la pièce dans la tâche ou le rendez-vous. Elle reste visible comme reçue le jour même et dans le rendez-vous ensuite. Décochez-la pour corriger une erreur. Les droits Agenda et Facturation déterminent les rubriques visibles.
+- **Clients → Réparations répétées** indique les interventions similaires sur le même véhicule à au moins deux dates distinctes au cours des 180 derniers jours. La comparaison porte sur les libellés du carnet et, avec les droits de facturation, des factures. Elle regroupe les lignes du même jour et ignore les devis, travaux reportés et opérations courantes identifiées. Les formulations très différentes peuvent échapper au rapprochement. Consultez les documents pour vérifier chaque signalement.
 
 - **Créneaux conseillés** privilégie les trous entre deux réservations, puis les créneaux adjacents et les extrémités des plages d’ouverture. Les autres créneaux restent disponibles. Une suggestion ne réserve aucune place.
 - **Factures** propose une échéance modifiable à 30 jours de la date d’émission pour une nouvelle facture. Si la date reste vide, seul l’âge est indiqué au garage. Dès le lendemain de l’échéance, le tableau de bord, les rapports et la fiche client indiquent le retard en jours. Le règlement retire l’alerte. L’échéance figure aussi dans le PDF et l’espace client. Aucune relance n’est envoyée par ce suivi.

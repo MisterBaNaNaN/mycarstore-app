@@ -1077,3 +1077,27 @@ footer .meta{
 .slot-choices:not(:empty):not([hidden]){display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--steel);font:600 .82rem var(--font-body);margin:6px 0 15px}
 .slot-choices button{color:var(--lime);border:1px solid #dcfa004a;padding:10px 12px;border-radius:4px;background:#dcfa000b;font:600 .8rem var(--font-body);cursor:pointer}
 .slot-choices button:hover,.slot-choices button[aria-pressed=true]{color:var(--ink);background:var(--lime)}
+
+/* Offres programmées, sous le bandeau de fermeture éventuel */
+#promotions[hidden]{display:none}
+.closure-banner[hidden]+#promotions:not([hidden]){padding-top:84px}
+#promotions:not([hidden])+main .hero{padding-top:64px}
+.promo-band{background:var(--lime);color:var(--ink);border-bottom:1px solid #0003}
+.promo-band.promo-dark{background:#1c1e19;color:var(--paper);border-block:1px solid #dcfa0040}
+.promo-band .wrap{display:flex;align-items:center;gap:24px;padding-block:20px;overflow-wrap:anywhere}
+.promo-band time{flex:none;font:700 .74rem/1.5 var(--font-mono);text-transform:uppercase;max-width:170px}
+.promo-band .wrap>div{flex:1;min-width:0;border-left:1px solid #0004;padding-left:24px}
+.promo-band strong{display:block;font:600 1.4rem/1.22 var(--font-display);text-transform:uppercase}
+.promo-band p{margin:6px 0 0;white-space:pre-line;font:500 .92rem/1.5 var(--font-body)}
+.promo-band a{color:var(--paper);background:var(--ink);font:700 .85rem var(--font-body);text-decoration:none;padding:13px 18px;border-radius:4px}
+.promo-dark .wrap>div{border-color:#dcfa0060}
+.promo-dark time,.promo-dark strong{color:var(--lime)}
+.promo-dark a{color:var(--ink);background:var(--lime)}
+.promo-band a:hover,.promo-band a:focus-visible{background:var(--paper);color:var(--ink)}
+@media(max-width:800px){
+  .promo-band .wrap{align-items:flex-start;flex-direction:column;gap:10px}
+  .promo-band time{max-width:none}
+  .promo-band .wrap>div{border:0;padding:0;width:100%}
+  .promo-band strong{font-size:1.28rem}
+  #promotions:not([hidden])+main .hero{padding-top:44px}
+}

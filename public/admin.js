@@ -9,7 +9,7 @@ function fmtFrDateTime(isoStr){
   return new Date(isoStr).toLocaleString('fr-FR', {day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit'});
 }
 function creneauStartMinutes(creneau){
-  var m = /(\d{1,2})h(\d{2})?/.exec(creneau || '');
+  var m = /(\d{1,2})\s*[h:]\s*(\d{2})?/i.exec(creneau || '');
   if(!m) return 9999;
   var h = parseInt(m[1], 10);
   var mi = m[2] ? parseInt(m[2], 10) : 0;
@@ -721,7 +721,7 @@ function openApptDetail(apptId){
     '</div>' +
     '<div class="field" style="margin-bottom:4px;"><label>Intervention(s)</label><div style="padding:8px 0; font-size:0.92rem;">' + escapeHtml((a.services || []).join(', ') || '—') + '</div></div>' +
     (a.message ? '<div class="field" style="margin-bottom:16px;"><label>Détails</label><div style="padding:8px 0; font-size:0.9rem; color:var(--steel);">' + escapeHtml(a.message) + '</div></div>' : '<div style="margin-bottom:12px;"></div>') +
-    '<div id="attendanceEdit"></div>' +
+    '<div id="appointmentParts"></div><div id="attendanceEdit"></div>' +
     '<div class="modal-actions" style="justify-content:flex-start; flex-wrap:wrap;" id="apptModalActions"></div>' +
     '<button type="button" class="btn btn-line btn-sm" id="closeAppt">Fermer</button>'
   );
@@ -729,6 +729,7 @@ function openApptDetail(apptId){
 
   function renderActions(){
     attachAttendance(a);
+    attachParts(a);
     var wrap = document.getElementById('apptModalActions');
     if(!wrap) return;
     wrap.innerHTML = apptStatusActions(a) + (a.clientId
@@ -1015,6 +1016,7 @@ function renderDashboard(){
       '<div class="stat-card" data-panel="clients"><div class="label">Clients enregistrés</div><div class="value">' + STATE.clients.length + '</div></div>' +
       '<div class="stat-card" data-panel="billing"><div class="label">Total impayé</div><div class="value' + (totalUnpaid > 0 ? ' warn' : ' ok') + '">' + eur(totalUnpaid) + '</div></div>' +
     '</div>' +
+    workdayPanel() +
     overduePanel() +
     '<div class="admin-panel" id="garageStatus" data-panel="settings">' +
       '<div class="admin-panel-head"><h3>Statut de l\'atelier</h3></div>' +
@@ -1201,7 +1203,7 @@ function renderClients(){
       '<div><div class="admin-section-title" style="margin-bottom:6px;">Clients</div><div class="admin-section-sub" style="margin-bottom:0;">' + STATE.clients.length + ' fiche(s) enregistrée(s).</div></div>' +
       '<button type="button" class="btn btn-fill" data-action="new-client">+ Nouveau client</button>' +
     '</div>' +
-    duplicatePanel() + mileagePanel() +
+    duplicatePanel() + mileagePanel() + repairsPanel() +
     '<div class="admin-panel">' +
       '<input type="search" id="clientSearch" aria-label="Filtrer les clients" placeholder="Nom, plaque, téléphone, e-mail ou facture…" style="margin-bottom:18px;">' +
       (STATE.clients.length
@@ -1370,7 +1372,7 @@ function renderClientDetail(id){
 
     clientTabs(c, linkedAppts.length) +
     '<section class="client-pane" id="pane-overview" data-pane="overview" hidden>' +
-    duplicatePanel(c) + mileagePanel(c) +
+    duplicatePanel(c) + mileagePanel(c) + repairsPanel(c) +
     '<div class="admin-grid client-numbers">' +
       '<div class="stat-card" data-panel="billing"><div class="label">Total impayé</div><div class="value' + (totalUnpaid > 0 ? ' warn' : ' ok') + '">' + eur(totalUnpaid) + '</div></div>' +
       '<div class="stat-card"><div class="label">Véhicules</div><div class="value">' + c.vehicules.length + '</div></div>' +
@@ -1734,6 +1736,7 @@ function renderAdmin(){
     '<div class="admin-shell">' + content + '</div>' + quickButton();
 
   restrictButtons(el);
+  if(adminState.tab==='dashboard') bindWorkday(el);
   if(adminState.tab==='website') mountWebsite(el.querySelector('#siteEditor'));
   if(adminState.tab==='client') selectClientPane(adminState.record?.key);
   if(adminState.tab==='agenda') bindAgendaMove(el.querySelector('.cal-scroll'));
@@ -1766,6 +1769,7 @@ document.getElementById('adminApp').addEventListener('click', function(e){
 
   if((action==='tab' || action==='logout') && !leaveEditor()) return;
   if(action==='see-invoice') return jumpTo('client',Number(id),'invoice-'+did);
+  if(action==='see-quote') return jumpTo('client',Number(id),'quote-'+did);
   if(workspaceAction(action,target) || reviewAction(action,target) || workshopAction(action, target)) return;
   if(action === 'tab'){
     adminState.tab = target.getAttribute('data-tab');

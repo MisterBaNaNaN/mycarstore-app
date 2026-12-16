@@ -27,7 +27,8 @@ function reviewSummary() {
     ['attendance','Présences à vérifier',followup.pending.length,'appointments'],
     ['missed','Clients avec absences répétées',followup.missed.filter(g=>g.length>1).length,'appointments'],
     ['duplicates','Doublons possibles',STATE.duplicates.length,'clients'],
-    ['mileage','Kilométrages à vérifier',followup.mileage.length,'clients']
+    ['mileage','Kilométrages à vérifier',followup.mileage.length,'clients'],
+    ['repairs','Réparations répétées',STATE.repeatedRepairs?.length || 0,'clients']
   ].filter(x=>x[2]);
   if (!items.length) return '';
   return `<div class="review-links">${items.map(([name,label,n,tab])=>

@@ -55,3 +55,22 @@
   .site-editor .btn.btn-sm{padding:10px 8px;font-size:.68rem}
   .site-editor input,.site-editor select,.site-editor textarea{font-size:16px}
 }
+
+.promo-simulate,.offer-head{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.promo-simulate{align-items:flex-end;background:var(--ink);border:1px solid var(--line);border-radius:6px;padding:14px}
+.promo-simulate .field{font-size:.87rem}
+.offer-head{justify-content:space-between}
+.offer-head label{display:flex;align-items:center;gap:10px;font-weight:700;font-size:.93rem;cursor:pointer}
+.offer-head input{width:18px;height:18px;accent-color:var(--lime)}
+.offer-settings{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.offer-status{color:var(--steel);font:700 .78rem var(--font-mono)}
+.offer-status.on{color:var(--lime)}
+#promoRows .edit-item{padding:24px 0;gap:14px}
+#promoRows:empty:after{content:"Aucune bannière programmée.";color:var(--steel);display:block;margin-bottom:16px;font-size:.88rem}
+@media(max-width:1000px){.offer-settings{grid-template-columns:1fr 1fr}}
+@media(max-width:560px){
+  .offer-settings{grid-template-columns:1fr}
+  .promo-simulate .field{width:100%}
+  .promo-simulate{gap:8px}
+  .promo-simulate .btn.btn-sm{font-size:.62rem}
+}

@@ -16,6 +16,7 @@ const followup = require('./lib/followup');
 const portal = require('./lib/portal');
 const {deadline} = require('./lib/billing');
 const website = require('./lib/website');
+const workday = require('./lib/workday');
 
 const app = express();
 app.get('/vendor/qr.js',(req,res)=>res.sendFile(require.resolve('qrcode-generator')));
@@ -61,7 +62,8 @@ function toDiscount(b) {
 /* ---------------------------------------------------------------------- */
 
 app.get('/api/public-status', (req, res) => {
-  res.json(schedule.publicStatus());
+  const status=schedule.publicStatus();
+  res.json({...status,promotions:website.activePromotions(status.today)});
 });
 
 app.get('/api/taken-slots', (req, res) => {
@@ -182,12 +184,16 @@ adminRouter.patch('/appointments/:id/move', schedule.move);
 adminRouter.patch('/users/:id/permissions', access.update);
 adminRouter.post('/clients/:id/merge', followup.merge);
 adminRouter.patch('/appointments/:id/attendance', followup.mark);
+adminRouter.post('/appointments/:id/parts',workday.parts);
+adminRouter.patch('/appointments/:id/parts/:part',workday.parts);
+adminRouter.delete('/appointments/:id/parts/:part',workday.parts);
+adminRouter.patch('/tasks/:kind(appointment|quote)/:id',workday.check);
 
 adminRouter.get('/state', (req, res) => {
   const data = state.getAdminState(req.access);
   data.services=website.current().services.map(s=>s.name);
   data.waitlist = req.access.permissions.includes('agenda') ? schedule.waitlist() : [];
-  res.json(followup.enrich(data));
+  res.json(workday.enrich(followup.enrich(data)));
 });
 
 adminRouter.get('/reports', (req, res) => {

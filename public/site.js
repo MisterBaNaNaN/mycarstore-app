@@ -22,7 +22,14 @@ nav.querySelectorAll('a').forEach(function(a){
 });
 
 var days = ['row-dim','row-lun','row-mar','row-mer','row-jeu','row-ven','row-sam'];
+var lastOffers='';
 function renderOpenStatus(siteStatus){
+  var offers=siteStatus.promotions || [];
+  var signature=JSON.stringify(offers);
+  if (signature!==lastOffers) {
+    renderPromotions(document.getElementById('promotions'),offers);
+    lastOffers=signature;
+  }
   var s = siteStatus.info;
   document.querySelectorAll('.hours-table tr').forEach(function(tr){
     tr.classList.toggle('today',tr.id===days[siteStatus.day]);

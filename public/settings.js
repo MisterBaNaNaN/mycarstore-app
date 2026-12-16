@@ -112,7 +112,7 @@ async function mountWebsite(root) {
   const groups=[...new Set(site.fields.map(f=>f.group))];
   const button=(key,title)=>`<button class="btn btn-line btn-sm" type="button" data-edit="${key}">${title}</button>`;
   const controls=`<div class="item-controls">${button('up','↑ Monter')}${button('down','↓ Descendre')}${button('delete','Retirer')}</div>`;
-  const sections=[['hours','Horaires'],['services','Prestations & tarifs'],['texts','Textes'],['photos','Photos']];
+  const sections=[['hours','Horaires'],['services','Prestations & tarifs'],['texts','Textes'],['photos','Photos'],['promotions','Bannières']];
   root.innerHTML=`<div class="admin-section-title">Site public</div>
     <div class="admin-section-sub">Préparez vos changements et vérifiez l’aperçu avant de publier. <a href="/" target="_blank" rel="noopener">Voir le site ↗</a></div>
     <form novalidate>
@@ -144,6 +144,16 @@ async function mountWebsite(root) {
         <h3>L’atelier en images</h3>
         <p class="hint">Jusqu’à six photos avant la rubrique des horaires. JPG, PNG ou WebP. Vérifiez que vous pouvez les publier et masquez les plaques visibles.</p>
         <div id="photoRows"></div><label class="btn btn-line btn-sm">+ Ajouter des photos<input id="photoFiles" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
+      </section>
+      <section id="edit-promotions" class="admin-panel" hidden>
+        <h3>Bannières promotionnelles</h3>
+        <p class="hint">Les offres activées s’affichent en haut du site du premier au dernier jour inclus, à l’heure de Paris. Si plusieurs offres se chevauchent, elles suivent l’ordre de cette liste.</p>
+        <div class="promo-simulate">
+          <label class="field">Date pour l’aperçu<input type="date" id="promoDate" value="${site.today}"></label>
+          ${button('today','Aujourd’hui')}${button('previewDate','Aperçu à cette date')}
+        </div>
+        <p class="hint">Changer la date d’aperçu ne modifie pas la programmation. Pensez à publier vos changements.</p>
+        <div id="promoRows"></div>${button('offer','+ Ajouter une bannière')}
       </section>
       <div class="editor-toolbar"><output role="status"></output><div>${button('preview','Aperçu')}
         <button type="button" class="btn btn-fill btn-sm" data-edit="publish">Publier</button></div></div>
@@ -189,6 +199,38 @@ async function mountWebsite(root) {
     };
   }
   const services=get('#serviceRows'), photos=get('#photoRows');
+  const promoRows=get('#promoRows');
+  function offerStatus(row) {
+    const active=row.querySelector('[data-enabled]').checked;
+    const start=row.querySelector('[data-start]').value;
+    const end=row.querySelector('[data-end]').value;
+    const badge=row.querySelector('.offer-status');
+    row.querySelector('[data-end]').min=start;
+    badge.textContent=!active?'Désactivée':!start || !end || end<start?'Dates à vérifier':
+      start>site.today?'À venir':end<site.today?'Terminée':'Active aujourd’hui';
+    badge.classList.toggle('on',active && start && start<=site.today && end>=site.today);
+  }
+  function addOffer(offer) {
+    const selected=value=>value?' selected':'';
+    const row=document.createElement('div');
+    row.className='edit-item';
+    row.innerHTML=`<div class="offer-head"><label><input type="checkbox" data-enabled ${offer.enabled?'checked':''}> Activer cette bannière</label><span class="offer-status"></span></div>
+      <label class="field">Titre de l’offre<input type="text" required maxlength="90" data-title value="${escapeHtml(offer.title)}" placeholder="Ex. Offre de printemps"></label>
+      <label class="field">Précisions et conditions facultatives<textarea maxlength="220" data-copy>${escapeHtml(offer.description)}</textarea></label>
+      <div class="offer-settings">
+        <label class="field">Premier jour<input type="date" required data-start value="${offer.start}"></label>
+        <label class="field">Dernier jour inclus<input type="date" required data-end value="${offer.end}"></label>
+        <label class="field">Style<select data-tone><option value="lime">Vert citron</option><option value="dark"${selected(offer.tone==='dark')}>Noir et vert</option></select></label>
+        <label class="field">Bouton<select data-action-link>
+          ${[['rdv','Prendre rendez-vous'],['services','Nos prestations'],['contact','Nous contacter'],['none','Sans bouton']].map(([value,label])=>`<option value="${value}"${selected(offer.action===value)}>${label}</option>`).join('')}
+        </select></label>
+      </div>
+      <div class="item-controls">${button('showOffer','Voir au premier jour')}</div>${controls}`;
+    row.oninput=()=>offerStatus(row);
+    promoRows.append(row);
+    offerStatus(row);
+  }
+  site.promotions.forEach(addOffer);
   function addService(item={name:'',price:null,description:''}) {
     services.insertAdjacentHTML('beforeend',`<div class="edit-item">
       <div class="service-fields">
@@ -225,7 +267,13 @@ async function mountWebsite(root) {
     finally {busy(false);}
   };
   function collect() {
-    const data={revision:site.revision,texts:{},hours:[],services:[],photos:[]};
+    const data={revision:site.revision,texts:{},hours:[],services:[],photos:[],promotions:[]};
+    for (const row of promoRows.children) {
+      const field=key=>row.querySelector('[data-'+key+']');
+      data.promotions.push({title:field('title').value,description:field('copy').value,
+        start:field('start').value,end:field('end').value,enabled:field('enabled').checked,
+        tone:field('tone').value,action:field('action-link').value});
+    }
     for (const f of site.fields) data.texts[f.key]=get('#text-'+f.key).value;
     for (const row of rows('.edit-day')) data.hours[row.dataset.day]=readRanges(row);
     for (const row of services.children) {
@@ -247,13 +295,14 @@ async function mountWebsite(root) {
       return speak('Vérifiez le champ sélectionné.',true);
     }
     const data=collect();
+    if (preview) data.previewDate=get('#edit-promotions').hidden?site.today:get('#promoDate').value || site.today;
     busy(true);
     speak(preview?'Préparation de l’aperçu…':'Publication…');
     try {
       const result=await api(preview?'POST':'PUT','/api/admin/website'+(preview?'/preview':''),data);
       if (!form.isConnected) return;
       if (preview) {
-        openModal(`<div class="preview-head"><strong>Aperçu · sans publication</strong><button class="btn btn-line btn-sm">Fermer</button></div>
+        openModal(`<div class="preview-head"><strong>Aperçu · ${fmtFr(data.previewDate)}</strong><button class="btn btn-line btn-sm">Fermer</button></div>
           <iframe title="Aperçu du site" sandbox=""></iframe>`);
         const modal=document.querySelector('#modalOverlay .modal');
         modal.classList.add('site-preview');
@@ -262,6 +311,7 @@ async function mountWebsite(root) {
         speak(form.dataset.dirty?'Modifications non publiées':'');
       } else {
         site=result;
+        rows('#promoRows .edit-item').forEach(offerStatus);
         STATE.services=site.services.map(s=>s.name);
         photos.replaceChildren();
         site.photos.forEach(addPhoto);
@@ -273,7 +323,7 @@ async function mountWebsite(root) {
       speak(e.info?.message || (e.status===413?'Photos trop volumineuses.':'Enregistrement impossible. Vérifiez votre connexion.'),true);
     } finally {busy(false);}
   }
-  form.addEventListener('input',dirty);
+  form.addEventListener('input',e=>{if(e.target.id!=='promoDate') dirty();});
   form.onsubmit=e=>e.preventDefault();
   form.onclick=e=>{
     const target=e.target.closest('button');
@@ -281,10 +331,22 @@ async function mountWebsite(root) {
     if (target.dataset.view) return show(target.dataset.view);
     const key=target.dataset.edit;
     if (!key) return;
-    if (key==='preview') return save(true);
+    if (key==='preview' || key==='previewDate') return save(true);
     if (key==='publish') return save(false);
     const row=target.closest('.edit-item,.edit-day');
-    if (key==='join' || key==='split') {
+    if (key==='today') { get('#promoDate').value=site.today; return; }
+    if (key==='showOffer') {
+      if (!row.querySelector('[data-enabled]').checked) return speak('Activez la bannière pour voir son aperçu.',true);
+      get('#promoDate').value=row.querySelector('[data-start]').value;
+      return save(true);
+    }
+    if (key==='offer') {
+      if (promoRows.children.length>=8) return speak('Huit bannières au maximum.',true);
+      const end=new Date(site.today+'T00:00:00Z');
+      end.setUTCDate(end.getUTCDate()+6);
+      addOffer({title:'',description:'',start:site.today,end:end.toISOString().slice(0,10),enabled:true,tone:'lime',action:'rdv'});
+      promoRows.lastElementChild.querySelector('[data-title]').focus();
+    } else if (key==='join' || key==='split') {
       const [a,...rest]=times(row), b=rest.at(-1);
       if (key==='join') ranges(row,[[a,b]]);
       else {
